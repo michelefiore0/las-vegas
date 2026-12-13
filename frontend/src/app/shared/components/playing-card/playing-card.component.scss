@@ -48,33 +48,47 @@
 .suit-spade .corner b { color:#244d74; }
 .suit-bastoni .corner b { color:#335518; }
 
-.pips { position:absolute; inset:14% 20% 14% 20%; }
-.pip { position:absolute; width:22cqw; height:22cqw; transform:translate(-50%, -50%); }
+.pips { position:absolute; inset:16% 13%; }
+.pip { position:absolute; width:26cqw; height:26cqw; transform:translate(-50%, -50%); }
 
+.pips:has(.pip:nth-child(7)) .pip { width:22cqw; height:22cqw; }
+.suit-bastoni .pip, .suit-spade .pip { transform:translate(-50%, -50%) rotate(25deg) scale(1.13); }
 .ace { position:absolute; inset:20% 16% 26%; display:grid; place-items:center; }
 .ace lv-suit-icon { width:62cqw; height:62cqw; filter:drop-shadow(0 1.5cqw 1.5cqw #7a4a1033); }
 
-.figure {
-  position:absolute; inset:24% 17% 26%;
-  display:grid; place-items:center;
-  border-radius:8cqw;
-  background:linear-gradient(180deg, #f6e7c1, #ead6a4);
-  border:1px solid #cdb37a;
-}
-.figure-glyph { font-size:58cqw; line-height:1; font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2",serif; }
-.suit-coppe .figure-glyph, .suit-denari .figure-glyph { color:#a8282f; }
-.suit-spade .figure-glyph { color:#244d74; }
-.suit-bastoni .figure-glyph { color:#335518; }
-.figure-suit { position:absolute; right:-3cqw; bottom:-3cqw; width:21cqw; height:21cqw; filter:drop-shadow(0 1cqw 1cqw #0003); }
+.suit-denari { --coat:#bd2d24; --cloak:#205d91; }
+.suit-coppe { --coat:#21699a; --cloak:#cc3924; }
+.suit-spade { --coat:#317148; --cloak:#b92e20; }
+.suit-bastoni { --coat:#cc3924; --cloak:#24633b; }
+.court { position:absolute; width:80%; top:10%; left:9%; }
+.court-emblem { position:absolute; top:12%; right:5%; width:26cqw; height:26cqw; }
+.front:has(.court) .corner.bottom { display:none; }
 
 .card-name {
   position:absolute; left:0; right:0; bottom:7.5cqw; z-index:1;
   text-align:center;
-  font-size:9cqw; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+  font-size:10cqw; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
   color:#5b4520;
 }
 /* Nelle carte mini c'è spazio solo per il dorso. */
 .size-mini .card-name, .size-mini .corner.bottom { display:none; }
+
+.eagle { position:absolute; width:86cqw; }
+.ace .eagle + lv-suit-icon { width:46cqw; height:46cqw; position:relative; top:5cqw; }
+.suit-denari .ace::before, .suit-denari .ace::after { display:none; }
+.ace::before, .ace::after {
+  content:"";
+  position:absolute;
+  width:12cqw;
+  height:12cqw;
+  background:#cc3524;
+  border:2cqw solid #efb635;
+  transform:rotate(45deg);
+  box-shadow:0 0 0 1cqw #493423;
+}
+.ace::before { top:-6cqw; }
+.ace::after { bottom:-6cqw; }
+.suit-bastoni .ace lv-suit-icon, .suit-spade .ace lv-suit-icon { transform:rotate(24deg) scale(1.3); }
 
 /* ---------- Dorso ---------- */
 .back {

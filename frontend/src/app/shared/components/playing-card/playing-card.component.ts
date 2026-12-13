@@ -15,12 +15,7 @@ const PIP_LAYOUTS: Record<number, Pip[]> = {
   7: [{ x:28, y:16 }, { x:72, y:16 }, { x:50, y:33 }, { x:28, y:50 }, { x:72, y:50 }, { x:28, y:84 }, { x:72, y:84 }]
 };
 
-const FIGURES: Record<number, { name:string; glyph:string }> = {
-  // U+FE0E forza la resa testuale (evita le emoji su iOS).
-  8: { name:'Fante', glyph:'\u265F\uFE0E' },
-  9: { name:'Cavallo', glyph:'\u265E\uFE0E' },
-  10: { name:'Re', glyph:'\u265A\uFE0E' }
-};
+const FIGURES: Record<number, string> = { 8:'Fante', 9:'Cavallo', 10:'Re' };
 
 const SUIT_LABELS: Record<Suit, string> = { coppe:'Coppe', denari:'Denari', spade:'Spade', bastoni:'Bastoni' };
 
@@ -48,7 +43,7 @@ export class PlayingCardComponent {
   readonly label = computed(() => {
     const card = this.card();
     if (!card) return 'Carta coperta';
-    const name = this.figure()?.name ?? (this.isAce() ? 'Asso' : String(card.rank));
+    const name = this.figure() ?? (this.isAce() ? 'Asso' : String(card.rank));
     return `${name} di ${SUIT_LABELS[card.suit]}, valore ${card.rank}`;
   });
 }
