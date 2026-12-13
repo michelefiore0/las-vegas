@@ -20,7 +20,7 @@
       <span class="backs" aria-hidden="true">
         @for (i of backs(); track i) { <lv-playing-card [faceDown]="true" size="mini" /> }
       </span>
-      <span class="cards-count"><b>{{ cardsCount() ?? player().cards_count }}</b> {{ (cardsCount() ?? player().cards_count) === 1 ? 'CARTA' : 'CARTE' }}</span>
+      <span class="cards-count"><b>{{ cardsCount() ?? player().cards_count }}</b><span class="cards-label">{{ (cardsCount() ?? player().cards_count) === 1 ? 'CARTA' : 'CARTE' }}</span></span>
     </span>
   </div>
   <span class="status">{{ status() }}</span>

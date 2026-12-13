@@ -1,9 +1,9 @@
 <ion-content [fullscreen]="true">
   <div class="game-shell">
     <header class="topbar">
-      <button class="quiet-button" type="button" (click)="leave()" aria-label="Torna al menu">← <span>MENU</span></button>
+      <button class="quiet-button menu-button" type="button" (click)="leave()" aria-label="Torna al menu"><span class="menu-arrow" aria-hidden="true">←</span><span class="menu-label">MENU</span></button>
       <a class="wordmark" routerLink="/" aria-label="Las Vegas home">LAS <strong>VEGAS</strong></a>
-      <div class="topbar-actions"><lv-theme-toggle /><button class="quiet-button help-button" type="button" aria-label="Apri la guida al tavolo" title="Guida al tavolo" (click)="guideOpen.set(true)"><span aria-hidden="true">?</span><b>GUIDA</b></button><button class="quiet-button" type="button" (click)="infoOpen.set(true)">INFO <span aria-hidden="true">ⓘ</span></button></div>
+      <div class="topbar-actions"><lv-theme-toggle /><button class="quiet-button help-button" type="button" aria-label="Apri la guida al tavolo" title="Guida al tavolo" (click)="guideOpen.set(true)"><span aria-hidden="true">?</span></button><button class="quiet-button info-button" type="button" aria-label="Apri informazioni e statistiche" (click)="infoOpen.set(true)"><span aria-hidden="true">ⓘ</span><b>INFO</b></button></div>
     </header>
 
     @if (loading()) {
@@ -22,7 +22,7 @@
         </section>
 
         <section class="table-surface" [class.has-result]="!!game.result" aria-label="Tavolo di gioco">
-          <div class="opponents-heading"><span>GIOCATORI</span><span>{{ opponents().length }} AVVERSARI · CARTE RIMANENTI SEMPRE VISIBILI</span></div>
+          <div class="opponents-heading"><span>AL TAVOLO</span><span>{{ opponents().length }} AVVERSARI</span></div>
           <div class="opponent-grid" [class.players-6]="opponents().length >= 6">
             @for (player of opponents(); track player.id) {
               <lv-player-seat [player]="player"

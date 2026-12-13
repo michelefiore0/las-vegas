@@ -33,7 +33,7 @@ export class PlayerSeatComponent {
   status(): string {
     if (this.player().eliminated) return 'FUORI';
     if (this.isFolded()) return 'FOLD';
-    return this.active() ? 'TURNO' : 'IN GIOCO';
+    return this.active() ? 'TURNO' : 'ATTIVO';
   }
   outcomeLabel(): string {
     switch (this.outcome()) {

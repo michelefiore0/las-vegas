@@ -206,3 +206,38 @@ ion-modal ion-header,ion-modal ion-toolbar { --background:var(--lv-panel); --col
 @media(min-width:600px) {
   .player-panel { border-radius:22px; }
 }
+/* Small-screen table hierarchy and spacing corrections. */
+@media(max-width:600px) {
+  .topbar { grid-template-columns:max-content minmax(0,1fr) max-content; gap:7px; }
+  .topbar .menu-button { width:42px; min-width:42px; justify-content:center; padding:0; font-size:17px; }
+  .topbar .menu-button .menu-label { display:none; }
+  .wordmark { justify-self:center; white-space:nowrap; font-size:13px; letter-spacing:.075em; }
+  .topbar-actions { gap:5px; }
+  .topbar-actions .quiet-button { width:42px; min-width:42px; justify-content:center; padding:0; }
+  .topbar-actions .info-button b { display:none; }
+  .game-meta { min-height:42px; }
+  .game-meta .pot-meta { display:none; }
+  .game-meta .stage-label { max-width:58%; font-size:9px; line-height:1.35; }
+  .table-surface { padding:13px 10px 10px; }
+  .opponents-heading { margin:0 2px 8px; font-size:10px; letter-spacing:.1em; }
+  .opponents-heading span:last-child { max-width:none; color:#e4c78c; font-size:9px; }
+  .opponent-grid { gap:9px 7px; }
+  .board-center { min-height:140px; padding-top:9px; }
+  .pot-display strong { font-size:clamp(29px,8vw,36px); }
+  .community-cards { margin-top:9px; min-height:72px; }
+}
+@media(max-width:430px) {
+  .topbar { gap:4px; }
+  .topbar-actions { gap:4px; }
+  .topbar .menu-button,.topbar-actions .quiet-button,.help-button { width:38px; min-width:38px; }
+  .wordmark { font-size:12px; letter-spacing:.055em; }
+  .opponent-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 6px; }
+  .opponent-grid lv-player-seat { min-width:0; }
+  .player-panel { max-height:48dvh; }
+}
+@media(max-width:360px) {
+  .topbar .menu-button,.topbar-actions .quiet-button,.help-button { width:34px; min-width:34px; }
+  .topbar { gap:3px; }
+  .topbar-actions { gap:3px; }
+  .wordmark { font-size:11px; }
+}

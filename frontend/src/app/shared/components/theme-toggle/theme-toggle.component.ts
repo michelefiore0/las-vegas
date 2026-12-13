@@ -39,7 +39,7 @@ export class ThemeService {
     :host { display:inline-flex; }
     .theme-toggle { min-height:42px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 12px; border:1px solid var(--lv-border); border-radius:999px; background:var(--lv-panel); color:var(--lv-text); font:800 10px/1 var(--ion-font-family); letter-spacing:.08em; cursor:pointer; }
     .theme-toggle span:first-child { color:var(--lv-gold); font-size:17px; }
-    @media(max-width:390px) { .theme-toggle { width:42px; padding:0; } .theme-label { display:none; } }
+    @media(max-width:600px) { .theme-toggle { width:42px; min-width:42px; padding:0; } .theme-label { display:none; } }
   `]
 })
 export class ThemeToggleComponent {
