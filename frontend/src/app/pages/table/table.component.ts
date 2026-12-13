@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { IonButton, IonButtons, IonContent, IonHeader, IonModal, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
+import { IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonModal, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
 import { GameApiService } from '../../core/services/game-api.service';
 import { HandReplay } from '../../core/services/hand-replay';
 import { CardDto, GameStateDto, HandEventDto, LegalActionsDto, PlayerAction } from '../../core/models/game.models';
@@ -19,7 +19,7 @@ const QUICK_RAISES = [20, 50, 100, 200];
 @Component({
   selector: 'lv-table',
   standalone: true,
-  imports: [IonContent, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent, ThemeToggleComponent, GameGuideComponent],
+  imports: [IonContent, IonFooter, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent, ThemeToggleComponent, GameGuideComponent],
   templateUrl: './table.component.html',
   styleUrl: './table.component.scss'
 })
@@ -62,7 +62,12 @@ export class TableComponent {
   });
 
   readonly human = computed(() => this.state()?.players.find(player => player.id === 'human'));
-  readonly opponents = computed(() => this.state()?.players.filter(player => player.id !== 'human') ?? []);
+  readonly wagerOpen = signal(false);
+  readonly allOpponents = computed(() => this.state()?.players.filter(player => player.id !== 'human') ?? []);
+  readonly opponents = computed(() => this.allOpponents().filter(player =>
+    !player.eliminated && !(this.snapshot()?.folded.includes(player.id) ?? player.folded)
+  ));
+  readonly outCount = computed(() => this.allOpponents().length - this.opponents().length);
   readonly isYourTurn = computed(() => !this.replay.running() && this.state()?.current_player_id === 'human');
 
   /** Mano umana durante il replay: le carte abbinate restano visibili finché il loro evento non è mostrato. */
@@ -198,6 +203,19 @@ export class TableComponent {
   }
   emptyBoard(count: number): number[] { return Array.from({ length: Math.max(0, 4 - count) }, (_, index) => index); }
 
+  openWager(): void {
+    if (this.locked() || !this.canWager()) return;
+    this.amountDraft.set(null);
+    this.raiseBy.set(this.minIncrement());
+    this.wagerOpen.set(true);
+  }
+
+  confirmWager(): void {
+    if (!this.wagerOpen() || this.locked() || !this.canWager()) return;
+    this.wagerOpen.set(false);
+    this.act(this.isOpeningBet() ? 'bet' : 'raise');
+  }
+
   setRaise(cents: number): void { this.raiseBy.set(cents); }
   adjustBet(delta: number): void {
     this.raiseBy.set(Math.min(this.maxIncrement(), Math.max(this.minIncrement(), this.increment() + delta)));
@@ -266,9 +284,9 @@ export class TableComponent {
   private actionLabel(e: HandEventDto): string {
     const d = e.data;
     switch (d.action) {
-      case 'check': return 'CHECK';
-      case 'fold': return 'FOLD';
-      case 'call': return `CALL ${this.money(d.paid_cents ?? 0)}`;
+      case 'check': return 'BUSSA';
+      case 'fold': return 'LASCIA';
+      case 'call': return `VEDE ${this.money(d.paid_cents ?? 0)}`;
       case 'bet': return `PUNTA ${this.money(d.total_cents ?? 0)}`;
       case 'raise': return `RILANCIA A ${this.money(d.total_cents ?? 0)}`;
       default: return '';
@@ -285,8 +303,8 @@ export class TableComponent {
       case 'action': {
         const human = e.player_id === 'human';
         switch (d.action) {
-          case 'check': return `${who} ${human ? 'fai' : 'fa'} check.`;
-          case 'fold': return `${who} ${human ? 'lasci' : 'lascia'} la mano (fold).`;
+          case 'check': return `${who} ${human ? 'bussi' : 'bussa'}.`;
+          case 'fold': return `${who} ${human ? 'lasci' : 'lascia'} la mano.`;
           case 'call': return `${who} ${human ? 'vedi' : 'vede'} con ${this.money(d.paid_cents ?? 0)}.`;
           case 'bet': return `${who} ${human ? 'punti' : 'punta'} ${this.money(d.total_cents ?? 0)}.`;
           case 'raise': return `${who} ${human ? 'rilanci' : 'rilancia'} a ${this.money(d.total_cents ?? 0)}.`;

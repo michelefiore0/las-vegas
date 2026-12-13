@@ -1,4 +1,4 @@
-<ion-content [fullscreen]="true">
+<ion-content>
   <div class="game-shell">
     <header class="topbar">
       <button class="quiet-button menu-button" type="button" (click)="leave()" aria-label="Torna al menu"><span class="menu-arrow" aria-hidden="true">←</span><span class="menu-label">MENU</span></button>
@@ -22,8 +22,11 @@
         </section>
 
         <section class="table-surface" [class.has-result]="!!game.result" aria-label="Tavolo di gioco">
-          <div class="opponents-heading"><span>AL TAVOLO</span><span>{{ opponents().length }} AVVERSARI</span></div>
-          <div class="opponent-grid" [class.players-6]="opponents().length >= 6">
+          <div class="opponents-heading">
+            <span>{{ opponents().length }} {{ opponents().length === 1 ? 'AVVERSARIO IN MANO' : 'AVVERSARI IN MANO' }}</span>
+            @if (outCount()) { <button type="button" (click)="infoOpen.set(true)">{{ outCount() }} fuori mano ›</button> }
+          </div>
+          <div class="opponent-grid" [attr.data-count]="opponents().length">
             @for (player of opponents(); track player.id) {
               <lv-player-seat [player]="player"
                               [active]="activePlayerId() === player.id"
@@ -50,6 +53,7 @@
             <div class="board-caption">CARTE COMUNI <b>{{ board().length }}/4</b></div>
           </div>
 
+          <div class="activity">
           <div class="feed" [class.expanded]="historyOpen()" aria-live="polite" aria-label="Cronaca della mano">
             @for (item of feed(); track item.seq; let first = $first) {
               <p class="feed-item kind-{{ item.kind }}" [class.latest]="first">{{ item.text }}</p>
@@ -64,6 +68,7 @@
             @if (replay.running()) { <button type="button" class="skip-button" (click)="replay.skip()">Salta ›</button> }
             <span>ANTE {{ money(20) }}</span>
           </footer>
+          </div>
         </section>
 
         <section class="player-panel" aria-label="Le tue carte e le tue azioni"
@@ -71,12 +76,12 @@
           <div class="player-summary">
             <div class="you-identity"><span class="you-avatar">{{ human()?.name?.slice(0, 1)?.toUpperCase() || 'T' }}@if (game.button_player_id === 'human') { <i class="dealer">D</i> }</span><div><small>IL TUO POSTO</small><strong>{{ human()?.name || 'Tu' }}</strong></div></div>
             <div class="your-balance"><small>SALDO</small><strong>{{ money(humanChips()) }}</strong></div>
-            <div class="turn-state" [class.is-active]="isYourTurn()"><i></i>{{ isYourTurn() ? 'TOCCA A TE' : game.result && !replay.running() ? 'FINE MANO' : 'IN ATTESA' }}</div>
+            <div [hidden]="isYourTurn()" class="turn-state" [class.is-active]="isYourTurn()"><i></i>{{ isYourTurn() ? 'TOCCA A TE' : game.result && !replay.running() ? 'FINE MANO' : 'IN ATTESA' }}</div>
           </div>
 
           <div class="hand-section">
             <div class="section-heading"><span>LE TUE CARTE</span><b>{{ humanHand().length }} / 3</b></div>
-            <div class="my-cards">
+            <div class="my-cards" role="group" aria-label="Le tue carte">
               @for (item of humanHand(); track item.card.suit + item.card.rank) {
                 <lv-playing-card class="my-card" [class.matching]="item.matching" [card]="item.card" size="large" [highlight]="item.matching ? 'match' : 'none'" />
               }
@@ -95,48 +100,6 @@
             <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="startNextHand()">NUOVA MANO <span>→</span></ion-button>
           } @else if (game.betting_closed && !replay.running()) {
             <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="nextStage()">{{ busy() ? 'SCOPRO LE CARTE…' : 'SCOPRI LE PROSSIME CARTE' }} <span>→</span></ion-button>
-          } @else {
-            @if (canWager()) {
-              <div class="bet-control">
-                <div class="bet-row">
-                  <label for="betAmount">{{ isOpeningBet() ? 'PUNTATA' : 'AUMENTO' }} <small>{{ money(minIncrement()) }} – {{ money(maxIncrement()) }}</small></label>
-                  <div class="amount-control">
-                    <button type="button" aria-label="Riduci di 10 centesimi" [disabled]="locked() || increment() <= minIncrement()" (click)="adjustBet(-10)">−</button>
-                    <span>{{ isOpeningBet() ? '€' : '+€' }}</span>
-                    <input id="betAmount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" [disabled]="locked() || !canWager()" [value]="amountDraft() ?? euroInput(increment())" (focus)="amountInput.select()" (input)="onBetInput($event)" (blur)="onBetBlur($event)" (keydown.enter)="amountInput.blur()" #amountInput>
-                    <button type="button" aria-label="Aumenta di 10 centesimi" [disabled]="locked() || increment() >= maxIncrement()" (click)="adjustBet(10)">+</button>
-                  </div>
-                </div>
-                <div class="quick-raises" role="group" aria-label="Importi rapidi">
-                  @for (v of quickRaises(); track v) {
-                    <button type="button" [attr.aria-pressed]="increment() === v" [class.selected]="increment() === v" [disabled]="locked() || !canWager()" (click)="setRaise(v)">{{ v === maxIncrement() && v !== 200 ? 'MAX' : (isOpeningBet() ? '' : '+') + money(v) }}</button>
-                  }
-                </div>
-                @if (!isOpeningBet()) {
-                  <div class="bet-hint" aria-live="polite">
-                    <span>Puntata attuale <b>{{ money(legal()?.current_bet_cents ?? 0) }}</b></span>
-                    <span>Paghi ora <b>{{ money(addNowCents()) }}</b></span>
-                  </div>
-                }
-              </div>
-            }
-            @if (isYourTurn()) {
-              <div class="action-grid" [class.two-actions]="!canWager()">
-                <button type="button" class="action-button fold" [disabled]="!can('can_fold') || locked()" (click)="act('fold')">Lascia</button>
-                @if (can('can_call')) {
-                  <button type="button" class="action-button secondary" [disabled]="locked()" (click)="act('call')">Vedi <strong>{{ money(legal()?.call_amount_cents ?? 0) }}</strong></button>
-                } @else if (can('can_check')) {
-                  <button type="button" class="action-button secondary" [disabled]="locked()" (click)="act('check')">Check</button>
-                } @else {
-                  <span class="bet-hint">Saldo insufficiente per vedere</span>
-                }
-                @if (canWager()) {
-                  <button type="button" class="action-button primary" [disabled]="locked() || !(isOpeningBet() ? can('can_bet') : can('can_raise'))" (click)="act(isOpeningBet() ? 'bet' : 'raise')">
-                    {{ isOpeningBet() ? 'Punta' : 'Rilancia a' }} <strong>{{ money(targetCents()) }}</strong>
-                  </button>
-                }
-              </div>
-            }
           }
           @if (error() && state()) { <p class="inline-error" role="alert">{{ error() }}</p> }
         </section>
@@ -149,12 +112,75 @@
       <ion-header><ion-toolbar><ion-title>Statistiche tavolo</ion-title><ion-buttons slot="end"><ion-button (click)="infoOpen.set(false)">CHIUDI</ion-button></ion-buttons></ion-toolbar></ion-header>
       <div class="info-list">
         @for (player of state()?.players || []; track player.id) {
-          <div class="info-player"><div><strong>{{ player.name }}</strong><small>{{ player.hands_won }} mani · {{ player.las_vegas }} Las Vegas · vinti {{ money(player.total_winnings_cents) }} · {{ player.cards_count }} carte · {{ player.eliminated ? 'Eliminato' : player.folded ? 'Fold' : 'In gioco' }}</small></div><strong>{{ money(player.chips_cents) }}</strong></div>
+          <div class="info-player"><div><strong>{{ player.name }}</strong><small>{{ player.hands_won }} mani · {{ player.las_vegas }} Las Vegas · vinti {{ money(player.total_winnings_cents) }} · {{ player.cards_count }} carte · {{ player.eliminated ? 'Eliminato' : player.folded ? 'Ha lasciato' : 'In gioco' }}</small></div><strong>{{ money(player.chips_cents) }}</strong></div>
         }
       </div>
     </ng-template>
   </ion-modal>
 </ion-content>
+
+@if (isYourTurn() && !state()?.result && !state()?.betting_closed) {
+  <ion-footer class="decision">
+    <div class="decision-inner">
+      <div class="decision-label" role="status">
+        <strong>Tocca a te</strong>
+        <span>{{ can('can_call') ? 'Da vedere ' + money(legal()?.call_amount_cents ?? 0) : can('can_check') ? 'Bussa senza puntare' : 'Saldo insufficiente' }}</span>
+      </div>
+
+      <div class="action-grid" [class.two-actions]="!canWager()">
+        <button type="button" class="action-button fold" [disabled]="!can('can_fold') || locked()" (click)="act('fold')">Lascia</button>
+        @if (can('can_call')) {
+          <button type="button" class="action-button secondary" [disabled]="locked()" (click)="act('call')">Vedi <strong>{{ money(legal()?.call_amount_cents ?? 0) }}</strong></button>
+        } @else if (can('can_check')) {
+          <button type="button" class="action-button secondary" [disabled]="locked()" (click)="act('check')">Bussa</button>
+        } @else {
+          <span class="bet-hint">Saldo insufficiente per vedere</span>
+        }
+        @if (canWager()) {
+          <button type="button" class="action-button primary" [disabled]="locked() || !(isOpeningBet() ? can('can_bet') : can('can_raise'))" aria-haspopup="dialog" (click)="openWager()">
+            {{ isOpeningBet() ? 'Punta' : 'Rilancia' }} ›
+          </button>
+        }
+      </div>
+    </div>
+  </ion-footer>
+}
+
+<ion-modal class="wager-sheet" [isOpen]="wagerOpen()" (didDismiss)="wagerOpen.set(false)" aria-labelledby="wager-title">
+  <ng-template>
+    <div class="wager-content">
+      <div class="sheet-heading">
+        <h2 id="wager-title">{{ isOpeningBet() ? 'Quanto punti?' : 'Di quanto rilanci?' }}</h2>
+        <button type="button" (click)="wagerOpen.set(false)">Annulla</button>
+      </div>
+      <div class="bet-control">
+        <div class="bet-row">
+          <label for="betAmount">{{ isOpeningBet() ? 'PUNTATA' : 'AUMENTO' }} <small>{{ money(minIncrement()) }} – {{ money(maxIncrement()) }}</small></label>
+          <div class="amount-control">
+            <button type="button" aria-label="Riduci di 10 centesimi" [disabled]="locked() || increment() <= minIncrement()" (click)="adjustBet(-10)">−</button>
+            <span>{{ isOpeningBet() ? '€' : '+€' }}</span>
+            <input id="betAmount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" [disabled]="locked() || !canWager()" [value]="amountDraft() ?? euroInput(increment())" (focus)="amountInput.select()" (input)="onBetInput($event)" (blur)="onBetBlur($event)" (keydown.enter)="amountInput.blur()" #amountInput>
+            <button type="button" aria-label="Aumenta di 10 centesimi" [disabled]="locked() || increment() >= maxIncrement()" (click)="adjustBet(10)">+</button>
+          </div>
+        </div>
+        <div class="quick-raises" role="group" aria-label="Importi rapidi">
+          @for (v of quickRaises(); track v) {
+            <button type="button" [attr.aria-pressed]="increment() === v" [class.selected]="increment() === v" [disabled]="locked() || !canWager()" (click)="setRaise(v)">{{ v === maxIncrement() && v !== 200 ? 'MAX' : (isOpeningBet() ? '' : '+') + money(v) }}</button>
+          }
+        </div>
+        @if (!isOpeningBet()) {
+          <div class="bet-hint" aria-live="polite">
+            <span>Puntata attuale <b>{{ money(legal()?.current_bet_cents ?? 0) }}</b></span>
+            <span>Paghi ora <b>{{ money(addNowCents()) }}</b></span>
+          </div>
+        }
+      </div>
+      <button type="button" class="action-button primary confirm" [disabled]="locked() || !canWager()" (click)="confirmWager()">
+        {{ isOpeningBet() ? 'Conferma puntata di' : 'Conferma rilancio a' }} {{ money(targetCents()) }}
+      </button>
+    </div>
+  </ng-template>
+</ion-modal>
 
 @if (guideOpen()) { <lv-game-guide (closed)="closeGuide()" /> }
 

@@ -80,7 +80,7 @@ export class GameGuideComponent {
     { eyebrow:'Gli avversari', title:'Leggi le mosse e le carte rimaste.', body:'Il saldo, il turno e il numero di carte degli avversari sono pubblici. Le loro carte private restano nascoste.', icon:'◉' },
     { eyebrow:'Il centro del tavolo', title:'Segui piatto e carte comuni.', body:'Le quattro carte comuni vengono rivelate in tre momenti: le prime due insieme, poi una alla volta. Le carte dello stesso valore si abbinano automaticamente.', icon:'✦' },
     { eyebrow:'La tua mano', title:'Le tue tre carte fanno la differenza.', body:'Quando esce una carta comune dello stesso valore, la carta privata viene giocata in automatico. Se giochi tutte e tre, fai Las Vegas e vinci il piatto.', icon:'▤' },
-    { eyebrow:'Le tue azioni', title:'Decidi con un tocco.', body:'Fai fold, check o call, oppure scegli l’importo e punta o rilancia. Gli importi sono in fiches virtuali. Tocca “Info” per statistiche e andamento della partita.', icon:'→' }
+    { eyebrow:'Le tue azioni', title:'Decidi con un tocco.', body:'“Bussa” per restare senza puntare, “Vedi” per pareggiare o “Lascia” per uscire dalla mano. Con “Punta” e “Rilancia” scegli e confermi l’importo in fiches virtuali.', icon:'→' }
   ];
   get current(): GuideStep { return this.steps[this.step()]; }
   previous(): void { this.step.update(value => Math.max(0, value - 1)); }

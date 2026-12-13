@@ -32,7 +32,7 @@ export class PlayerSeatComponent {
   }
   status(): string {
     if (this.player().eliminated) return 'FUORI';
-    if (this.isFolded()) return 'FOLD';
+    if (this.isFolded()) return 'HA LASCIATO';
     return this.active() ? 'TURNO' : 'ATTIVO';
   }
   outcomeLabel(): string {

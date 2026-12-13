@@ -3,7 +3,7 @@
 .playing-card {
   --w: clamp(44px, 7vw, 64px);
   position:relative;
-  width:var(--w);
+  width:var(--card-width,var(--w));
   aspect-ratio: 5 / 7.4;
   container-type:inline-size;
   border-radius:9%/6%;
@@ -37,10 +37,10 @@
 .corner {
   position:absolute; z-index:2;
   display:flex; flex-direction:column; align-items:center;
-  width:20cqw;
+  width:23cqw; white-space:nowrap; overflow-wrap:normal;
   line-height:1;
 }
-.corner b { font-size:19cqw; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.corner b { font-size:17cqw; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
 .corner-suit { width:13cqw; height:13cqw; margin-top:1cqw; }
 .corner.top { top:6cqw; left:5cqw; }
 .corner.bottom { right:5cqw; bottom:6cqw; transform:rotate(180deg); }
@@ -49,13 +49,13 @@
 .suit-bastoni .corner b { color:#335518; }
 
 .pips { position:absolute; inset:14% 20% 14% 20%; }
-.pip { position:absolute; width:30cqw; height:30cqw; transform:translate(-50%, -50%); }
+.pip { position:absolute; width:22cqw; height:22cqw; transform:translate(-50%, -50%); }
 
 .ace { position:absolute; inset:20% 16% 26%; display:grid; place-items:center; }
 .ace lv-suit-icon { width:62cqw; height:62cqw; filter:drop-shadow(0 1.5cqw 1.5cqw #7a4a1033); }
 
 .figure {
-  position:absolute; inset:16% 14% 24%;
+  position:absolute; inset:24% 17% 26%;
   display:grid; place-items:center;
   border-radius:8cqw;
   background:linear-gradient(180deg, #f6e7c1, #ead6a4);
@@ -65,12 +65,12 @@
 .suit-coppe .figure-glyph, .suit-denari .figure-glyph { color:#a8282f; }
 .suit-spade .figure-glyph { color:#244d74; }
 .suit-bastoni .figure-glyph { color:#335518; }
-.figure-suit { position:absolute; right:-6cqw; bottom:-6cqw; width:30cqw; height:30cqw; filter:drop-shadow(0 1cqw 1cqw #0003); }
+.figure-suit { position:absolute; right:-3cqw; bottom:-3cqw; width:21cqw; height:21cqw; filter:drop-shadow(0 1cqw 1cqw #0003); }
 
 .card-name {
   position:absolute; left:0; right:0; bottom:7.5cqw; z-index:1;
   text-align:center;
-  font-size:11.5cqw; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+  font-size:9cqw; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
   color:#5b4520;
 }
 /* Nelle carte mini c'è spazio solo per il dorso. */
