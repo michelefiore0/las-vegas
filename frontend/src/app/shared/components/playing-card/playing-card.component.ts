@@ -1,5 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { CardDto, Suit } from '../../../core/models/game.models';
+import { CardSettings } from './card-settings.service';
 import { SuitIconComponent } from './suit-icon.component';
 
 interface Pip { x:number; y:number; }
@@ -35,6 +36,9 @@ export class PlayingCardComponent {
   delayMs = input(0);
   highlight = input<'none' | 'high' | 'low' | 'vegas' | 'match'>('none');
 
+  readonly settings = inject(CardSettings);
+  readonly failedImage = signal('');
+  readonly image = computed(() => 'cards/' + this.suit() + '-' + this.rank() + '.webp');
   readonly rank = computed(() => this.card()?.rank ?? 0);
   readonly suit = computed<Suit>(() => this.card()?.suit ?? 'coppe');
   readonly figure = computed(() => FIGURES[this.rank()] ?? null);

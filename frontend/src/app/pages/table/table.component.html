@@ -111,6 +111,10 @@
     <ng-template>
       <ion-header><ion-toolbar><ion-title>Statistiche tavolo</ion-title><ion-buttons slot="end"><ion-button (click)="infoOpen.set(false)">CHIUDI</ion-button></ion-buttons></ion-toolbar></ion-header>
       <div class="info-list">
+        <label class="number-option">
+          Mostra i numeri sulle carte
+          <input type="checkbox" [checked]="cardSettings.numbers()" (change)="cardSettings.toggleNumbers()">
+        </label>
         @for (player of state()?.players || []; track player.id) {
           <div class="info-player"><div><strong>{{ player.name }}</strong><small>{{ player.hands_won }} mani · {{ player.las_vegas }} Las Vegas · vinti {{ money(player.total_winnings_cents) }} · {{ player.cards_count }} carte · {{ player.eliminated ? 'Eliminato' : player.folded ? 'Ha lasciato' : 'In gioco' }}</small></div><strong>{{ money(player.chips_cents) }}</strong></div>
         }

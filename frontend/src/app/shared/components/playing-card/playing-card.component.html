@@ -8,80 +8,161 @@
   <div class="inner">
     @if (card(); as c) {
       <div class="face front">
-        <span class="corner top"><b>{{ c.rank }}</b><lv-suit-icon class="corner-suit" [suit]="c.suit" /></span>
-        <span class="corner bottom" aria-hidden="true"><b>{{ c.rank }}</b><lv-suit-icon class="corner-suit" [suit]="c.suit" /></span>
-
-        @if (figure(); as f) {
-          <svg class="court" viewBox="0 0 100 130" aria-hidden="true" fill="#ffda91"
-               stroke="#30231e" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
-            <path fill="#438054" d="M7 124Q25 117 45 122T94 123L88 127H12Z"/>
-            @if (rank() !== 9) {
-              <path fill="#ba3125" d="M33 83L51 84L45 117L26 122L25 118L34 111ZM53 83H69L66 112L76 118V122H58Z"/>
-              <path fill="var(--cloak)" d="M32 41Q14 53 21 75L9 106Q49 117 82 104L69 63Q81 45 56 39Z"/>
-              <path fill="#edb728" d="M27 81L64 78L79 105Q46 112 18 105Z"/>
-              <path fill="var(--coat)" d="M32 70H58L69 99Q43 107 23 98Z"/>
-              <path fill="none" d="M39 79L35 96M52 79L57 97"/>
-            }
-            <g [attr.transform]="rank() === 9 ? 'translate(9 -4) scale(.86)' : null">
-              <path fill="var(--coat)" d="M30 43L46 36L64 43L59 73L31 74Z"/>
-              <path fill="#ffcb36" d="M30 66L61 65L62 73L30 75ZM33 42L45 57L60 42L54 39L45 47L39 39Z"/>
-              <circle cx="46" cy="69" r="4" fill="#c63726"/>
-              <path fill="#34251f" d="M32 19Q20 29 28 43L42 39L57 36L60 18Z"/>
-              <path fill="#ffd29a" d="M36 17H58L59 26L64 31L59 32L57 39L45 41L37 34Q29 36 31 28L36 27Z"/>
-              <path fill="none" d="M50 24L55 23M57 35H53M37 20L36 29"/>
-              <circle cx="53" cy="27" r="1.7" fill="#30231e" stroke="none"/>
-              @if (rank() === 10) {
-                <path fill="#493025" d="M38 31Q47 38 58 35L61 44L51 53Q37 45 38 31Z"/>
-                <path fill="#f3bf29" d="M29 20L23 5L37 13L44 2L52 13L65 5L60 20Z"/>
-                <circle cx="44" cy="15" r="3" fill="#cf3022"/>
-              } @else {
-                <path fill="#c53122" d="M25 21Q24 4 46 9Q60 8 61 19L68 22H31Z"/>
-                <path fill="#f9bd26" d="M33 19Q15 19 13 4Q29 1 33 19Z"/>
-                <path d="M32 18H59" stroke="#f8cb41" stroke-width="3"/>
-              }
-              <path fill="var(--cloak)" d="M33 43Q19 37 17 58L29 69L48 59L43 50L31 55ZM60 42Q75 40 72 56L80 50L85 60L67 69L57 61Z"/>
-              <path d="M43 52L52 48L57 55L47 60ZM77 52L85 45L91 53L82 60Z"/>
-              <path stroke="#e9ac25" stroke-width="4" d="M27 54L32 62M74 56L77 62"/>
-            </g>
-            @if (rank() === 9) {
-              <path fill="#b87945" d="M32 73Q6 53 4 98L12 91L13 105L22 76ZM24 89L19 112L9 120L18 123L34 108L42 87ZM61 89L68 119L80 123L79 116L74 113L73 85Z"/>
-              <path fill="#fff0cb" d="M66 70Q39 63 26 70Q15 77 25 94L33 103L28 118L36 121L45 100L41 94Q54 98 68 93L83 101L77 114L83 116L94 99L79 82L78 62L92 75L98 69L87 48L86 38L80 45L73 40L74 49Q63 53 66 70Z"/>
-              <path fill="#322821" d="M75 48Q59 50 58 70L66 69Z"/>
-              <circle cx="83" cy="54" r="1.7" fill="#241b18"/>
-              <path fill="none" stroke="#b42820" stroke-width="3" d="M88 60L83 65Q65 76 48 52M69 69L77 82"/>
-              <path fill="var(--coat)" d="M29 68H61L56 88H36Z"/>
-              <path fill="#f2bc30" d="M36 58L57 58L63 70L52 86H42L48 70L33 68Z"/>
-              <path d="M43 81H54L51 93L59 96L58 100H40Z" fill="#30231e"/>
-            }
-          </svg>
-          <lv-suit-icon class="court-emblem" [suit]="c.suit" />
-          <span class="card-name">{{ f }}</span>
-        } @else if (isAce()) {
-          <div class="ace">
-            @if (c.suit === 'denari') {
-              <svg class="eagle" viewBox="0 0 100 110" aria-hidden="true" fill="#33241a" stroke="#382317" stroke-linejoin="round" stroke-width="1.5">
-                @for (side of [1,-1]; track side) {
-                  <g [attr.transform]="side === 1 ? null : 'translate(100 0) scale(-1 1)'">
-                    <path d="M50 45Q39 29 20 30L3 15Q2 35 17 42L4 36Q8 52 21 55L8 52Q14 67 34 71L18 86L39 79L29 98L50 90Z"/>
-                    <path stroke="#e9b23e" fill="none" d="M9 29L28 43M12 45L27 52M17 59L32 62"/>
-                    <path d="M49 45Q52 10 29 21L34 26L39 25L37 41Z"/>
-                    <path fill="#f3b526" d="M35 20Q22 18 24 28L35 25Z"/>
-                    <circle cx="39" cy="22" r="1.7" fill="white" stroke="none"/>
-                  </g>
-                }
-                <path fill="#f6bd28" d="M40 15L36 3L45 9L50 1L55 9L64 3L60 15Z"/>
-                <path fill="#bc3121" d="M50 75L60 100L50 107L40 100Z"/>
-              </svg>
-            }
-            <lv-suit-icon [suit]="c.suit" />
-          </div>
-          <span class="card-name">Asso</span>
+        @if (failedImage() !== image()) {
+          <img class="napoletana" [src]="image()" alt="" (error)="failedImage.set(image())">
+          @if (settings.numbers()) {
+            <b class="value-badge" aria-hidden="true">{{ c.rank }}</b>
+          }
         } @else {
-          <div class="pips">
-            @for (pip of pips(); track $index) {
-              <lv-suit-icon class="pip" [suit]="c.suit" [style.left.%]="pip.x" [style.top.%]="pip.y" />
-            }
-          </div>
+          <span class="corner top"><b>{{ c.rank }}</b><lv-suit-icon class="corner-suit" [suit]="c.suit" /></span>
+
+          <span class="corner bottom" aria-hidden="true"><b>{{ c.rank }}</b><lv-suit-icon class="corner-suit" [suit]="c.suit" /></span>
+
+
+          @if (figure(); as f) {
+
+            <svg class="court" viewBox="0 0 100 130" aria-hidden="true" fill="#ffda91"
+
+                 stroke="#30231e" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+
+              <path fill="#438054" d="M7 124Q25 117 45 122T94 123L88 127H12Z"/>
+
+              @if (rank() !== 9) {
+
+                <path fill="#ba3125" d="M33 83L51 84L45 117L26 122L25 118L34 111ZM53 83H69L66 112L76 118V122H58Z"/>
+
+                <path fill="var(--cloak)" d="M32 41Q14 53 21 75L9 106Q49 117 82 104L69 63Q81 45 56 39Z"/>
+
+                <path fill="#edb728" d="M27 81L64 78L79 105Q46 112 18 105Z"/>
+
+                <path fill="var(--coat)" d="M32 70H58L69 99Q43 107 23 98Z"/>
+
+                <path fill="none" d="M39 79L35 96M52 79L57 97"/>
+
+              }
+
+              <g [attr.transform]="rank() === 9 ? 'translate(9 -4) scale(.86)' : null">
+
+                <path fill="var(--coat)" d="M30 43L46 36L64 43L59 73L31 74Z"/>
+
+                <path fill="#ffcb36" d="M30 66L61 65L62 73L30 75ZM33 42L45 57L60 42L54 39L45 47L39 39Z"/>
+
+                <circle cx="46" cy="69" r="4" fill="#c63726"/>
+
+                <path fill="#34251f" d="M32 19Q20 29 28 43L42 39L57 36L60 18Z"/>
+
+                <path fill="#ffd29a" d="M36 17H58L59 26L64 31L59 32L57 39L45 41L37 34Q29 36 31 28L36 27Z"/>
+
+                <path fill="none" d="M50 24L55 23M57 35H53M37 20L36 29"/>
+
+                <circle cx="53" cy="27" r="1.7" fill="#30231e" stroke="none"/>
+
+                @if (rank() === 10) {
+
+                  <path fill="#493025" d="M38 31Q47 38 58 35L61 44L51 53Q37 45 38 31Z"/>
+
+                  <path fill="#f3bf29" d="M29 20L23 5L37 13L44 2L52 13L65 5L60 20Z"/>
+
+                  <circle cx="44" cy="15" r="3" fill="#cf3022"/>
+
+                } @else {
+
+                  <path fill="#c53122" d="M25 21Q24 4 46 9Q60 8 61 19L68 22H31Z"/>
+
+                  <path fill="#f9bd26" d="M33 19Q15 19 13 4Q29 1 33 19Z"/>
+
+                  <path d="M32 18H59" stroke="#f8cb41" stroke-width="3"/>
+
+                }
+
+                <path fill="var(--cloak)" d="M33 43Q19 37 17 58L29 69L48 59L43 50L31 55ZM60 42Q75 40 72 56L80 50L85 60L67 69L57 61Z"/>
+
+                <path d="M43 52L52 48L57 55L47 60ZM77 52L85 45L91 53L82 60Z"/>
+
+                <path stroke="#e9ac25" stroke-width="4" d="M27 54L32 62M74 56L77 62"/>
+
+              </g>
+
+              @if (rank() === 9) {
+
+                <path fill="#b87945" d="M32 73Q6 53 4 98L12 91L13 105L22 76ZM24 89L19 112L9 120L18 123L34 108L42 87ZM61 89L68 119L80 123L79 116L74 113L73 85Z"/>
+
+                <path fill="#fff0cb" d="M66 70Q39 63 26 70Q15 77 25 94L33 103L28 118L36 121L45 100L41 94Q54 98 68 93L83 101L77 114L83 116L94 99L79 82L78 62L92 75L98 69L87 48L86 38L80 45L73 40L74 49Q63 53 66 70Z"/>
+
+                <path fill="#322821" d="M75 48Q59 50 58 70L66 69Z"/>
+
+                <circle cx="83" cy="54" r="1.7" fill="#241b18"/>
+
+                <path fill="none" stroke="#b42820" stroke-width="3" d="M88 60L83 65Q65 76 48 52M69 69L77 82"/>
+
+                <path fill="var(--coat)" d="M29 68H61L56 88H36Z"/>
+
+                <path fill="#f2bc30" d="M36 58L57 58L63 70L52 86H42L48 70L33 68Z"/>
+
+                <path d="M43 81H54L51 93L59 96L58 100H40Z" fill="#30231e"/>
+
+              }
+
+            </svg>
+
+            <lv-suit-icon class="court-emblem" [suit]="c.suit" />
+
+            <span class="card-name">{{ f }}</span>
+
+          } @else if (isAce()) {
+
+            <div class="ace">
+
+              @if (c.suit === 'denari') {
+
+                <svg class="eagle" viewBox="0 0 100 110" aria-hidden="true" fill="#33241a" stroke="#382317" stroke-linejoin="round" stroke-width="1.5">
+
+                  @for (side of [1,-1]; track side) {
+
+                    <g [attr.transform]="side === 1 ? null : 'translate(100 0) scale(-1 1)'">
+
+                      <path d="M50 45Q39 29 20 30L3 15Q2 35 17 42L4 36Q8 52 21 55L8 52Q14 67 34 71L18 86L39 79L29 98L50 90Z"/>
+
+                      <path stroke="#e9b23e" fill="none" d="M9 29L28 43M12 45L27 52M17 59L32 62"/>
+
+                      <path d="M49 45Q52 10 29 21L34 26L39 25L37 41Z"/>
+
+                      <path fill="#f3b526" d="M35 20Q22 18 24 28L35 25Z"/>
+
+                      <circle cx="39" cy="22" r="1.7" fill="white" stroke="none"/>
+
+                    </g>
+
+                  }
+
+                  <path fill="#f6bd28" d="M40 15L36 3L45 9L50 1L55 9L64 3L60 15Z"/>
+
+                  <path fill="#bc3121" d="M50 75L60 100L50 107L40 100Z"/>
+
+                </svg>
+
+              }
+
+              <lv-suit-icon [suit]="c.suit" />
+
+            </div>
+
+            <span class="card-name">Asso</span>
+
+          } @else {
+
+            <div class="pips">
+
+              @for (pip of pips(); track $index) {
+
+                <lv-suit-icon class="pip" [suit]="c.suit" [style.left.%]="pip.x" [style.top.%]="pip.y" />
+
+              }
+
+            </div>
+
+          }
+
         }
       </div>
     }

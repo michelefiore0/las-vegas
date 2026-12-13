@@ -1,3 +1,4 @@
+import { CardSettings } from '../../shared/components/playing-card/card-settings.service';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonModal, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
@@ -34,6 +35,7 @@ export class TableComponent {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly cardSettings = inject(CardSettings);
   readonly infoOpen = signal(false);
   readonly guideOpen = signal(false);
   readonly resultOpen = signal(false);
