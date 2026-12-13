@@ -131,7 +131,7 @@
                   <span class="bet-hint">Saldo insufficiente per vedere</span>
                 }
                 @if (canWager()) {
-                  <button type="button" class="action-button primary" [disabled]="locked()" (click)="act(isOpeningBet() ? 'bet' : 'raise')">
+                  <button type="button" class="action-button primary" [disabled]="locked() || !(isOpeningBet() ? can('can_bet') : can('can_raise'))" (click)="act(isOpeningBet() ? 'bet' : 'raise')">
                     {{ isOpeningBet() ? 'Punta' : 'Rilancia a' }} <strong>{{ money(targetCents()) }}</strong>
                   </button>
                 }

@@ -85,3 +85,12 @@
   .bubble-bet { background:#315d49; }
   .bubble-raise { background:#a8432c; }
 }
+@media(max-width:390px) {
+  .seat { padding-inline:5px; gap:4px 2px; }
+  .status { letter-spacing:0; }
+}
+@media(max-width:340px) {
+  .balance, .name { font-size:11px; }
+  .cards-count { font-size:9px; }
+  .bubble { padding-inline:2px; letter-spacing:0; }
+}
