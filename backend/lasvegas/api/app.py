@@ -2,6 +2,7 @@ from __future__ import annotations
 from threading import RLock
 from uuid import uuid4
 from typing import Any, Literal
+import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -12,7 +13,8 @@ from ..domain.events import HandEvent
 from ..domain.player import Player
 
 app = FastAPI(title="Las Vegas API", version="0.5.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:4200", "http://127.0.0.1:4200", "http://localhost:5173"], allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["*"])
+allowed_origins = [origin.strip() for origin in os.getenv("LV_ALLOWED_ORIGINS", "http://localhost:4200,http://127.0.0.1:4200,http://localhost:5173").split(",") if origin.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["*"])
 _sessions_lock = RLock()
 _sessions: dict[str, "Session"] = {}
 
