@@ -133,6 +133,8 @@ ion-content { --background:var(--lv-page); }
 /* Contemporary felt table and iPhone-first control layout. */
 .topbar { grid-template-columns:1fr auto 1fr; }
 .topbar-actions { justify-self:end; display:flex; align-items:center; gap:9px; }
+.help-button { width:42px; min-width:42px; justify-content:center; padding:0; font-size:17px; }
+.help-button b { display:none; }
 .table-surface { border-color:var(--lv-table-edge); background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--lv-table) 84%,#416950),var(--lv-table) 72%); color:#f5f2e7; box-shadow:0 20px 55px color-mix(in srgb,var(--lv-text) 16%,transparent),inset 0 1px 0 #ffffff12; }
 .table-surface .opponents-heading,.table-surface .board-caption,.table-surface .table-footer { color:#c6d2c8; }
 .table-surface .opponents-heading span:last-child,.table-surface .board-caption b { color:#e4c78c; }

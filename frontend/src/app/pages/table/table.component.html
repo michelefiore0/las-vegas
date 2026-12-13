@@ -3,7 +3,7 @@
     <header class="topbar">
       <button class="quiet-button" type="button" (click)="leave()" aria-label="Torna al menu">← <span>MENU</span></button>
       <a class="wordmark" routerLink="/" aria-label="Las Vegas home">LAS <strong>VEGAS</strong></a>
-      <div class="topbar-actions"><lv-theme-toggle /><button class="quiet-button" type="button" (click)="infoOpen.set(true)">INFO <span aria-hidden="true">ⓘ</span></button></div>
+      <div class="topbar-actions"><lv-theme-toggle /><button class="quiet-button help-button" type="button" aria-label="Apri la guida al tavolo" title="Guida al tavolo" (click)="guideOpen.set(true)"><span aria-hidden="true">?</span><b>GUIDA</b></button><button class="quiet-button" type="button" (click)="infoOpen.set(true)">INFO <span aria-hidden="true">ⓘ</span></button></div>
     </header>
 
     @if (loading()) {
@@ -146,6 +146,8 @@
     </ng-template>
   </ion-modal>
 </ion-content>
+
+@if (guideOpen()) { <lv-game-guide (closed)="closeGuide()" /> }
 
 @if (resultOpen() && state()?.result) {
   <lv-hand-result [state]="state()!" [busy]="busy()" (next)="startNextHand()" (closed)="closeResult()" (leave)="leave()" />

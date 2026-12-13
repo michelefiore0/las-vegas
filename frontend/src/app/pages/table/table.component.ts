@@ -8,6 +8,7 @@ import { PlayingCardComponent } from '../../shared/components/playing-card/playi
 import { PlayerSeatComponent, SeatBubble, SeatOutcome } from '../../shared/components/player-seat/player-seat.component';
 import { HandResultComponent } from '../../shared/components/hand-result/hand-result.component';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
+import { GameGuideComponent } from '../../shared/components/game-guide/game-guide.component';
 
 interface FeedItem { seq:number; text:string; kind:string; }
 
@@ -18,7 +19,7 @@ const QUICK_RAISES = [20, 50, 100, 200];
 @Component({
   selector: 'lv-table',
   standalone: true,
-  imports: [IonContent, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent, ThemeToggleComponent],
+  imports: [IonContent, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent, ThemeToggleComponent, GameGuideComponent],
   templateUrl: './table.component.html',
   styleUrl: './table.component.scss'
 })
@@ -34,6 +35,7 @@ export class TableComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly infoOpen = signal(false);
+  readonly guideOpen = signal(false);
   readonly resultOpen = signal(false);
   private dismissedResultHand = 0;
 
@@ -134,7 +136,7 @@ export class TableComponent {
     this.api.getGame(this.gameId).subscribe({
       next: state => {
         if (state.hand_number === 0) this.beginFirstHand();
-        else { this.apply(state, false); this.loading.set(false); }
+        else { this.apply(state, false); this.loading.set(false); this.openGuideOnFirstVisit(); }
       },
       error: error => { this.error.set(error.message || 'Impossibile caricare la partita.'); this.loading.set(false); }
     });
@@ -143,7 +145,7 @@ export class TableComponent {
   private beginFirstHand(): void {
     this.busy.set(true);
     this.api.startHand(this.gameId).subscribe({
-      next: state => { this.apply(state); this.loading.set(false); this.busy.set(false); },
+      next: state => { this.apply(state); this.loading.set(false); this.busy.set(false); this.openGuideOnFirstVisit(); },
       error: error => { this.error.set(error.message || 'Impossibile iniziare la mano.'); this.loading.set(false); this.busy.set(false); }
     });
   }
@@ -153,6 +155,16 @@ export class TableComponent {
     if (!state.result) this.resultOpen.set(false);
     this.state.set(state);
     this.replay.sync(state, animate);
+  }
+
+  private openGuideOnFirstVisit(): void {
+    try {
+      if (localStorage.getItem('lv-table-guide-seen') !== 'yes') this.guideOpen.set(true);
+    } catch { this.guideOpen.set(true); }
+  }
+  closeGuide(): void {
+    this.guideOpen.set(false);
+    try { localStorage.setItem('lv-table-guide-seen', 'yes'); } catch { /* Reopen from the table header. */ }
   }
 
   /** Fine replay: apre il risultato o, se nessuno deve agire, scopre le carte successive. */
