@@ -15,7 +15,11 @@ def test_http_create_and_start_hand_hides_cpu_hands():
  started=client.post(f'/api/games/{gid}/hands')
  assert started.status_code==200
  state=started.json()
- assert state['pot_cents']==80
+ # Le CPU possono puntare prima che l'API restituisca il turno all'umano.
+ events = state['events']
+ assert events[0]['table']['pot_cents'] == 80
+ paid = sum(e['data']['paid_cents'] for e in events if e['kind'] == 'action')
+ assert state['pot_cents'] == 80 + paid
  assert len(state['players'])==4
  assert 'hand' in next(p for p in state['players'] if p['id']=='human')
  assert all('hand' not in p for p in state['players'] if p['id']!='human')
