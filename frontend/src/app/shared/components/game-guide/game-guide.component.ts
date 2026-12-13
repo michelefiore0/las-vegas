@@ -17,7 +17,7 @@ interface GuideStep {
         <span class="guide-brand"><b>♠</b> LAS VEGAS <small>GUIDA AL TAVOLO</small></span>
         <button class="close-button" type="button" aria-label="Chiudi la guida" (click)="close()">×</button>
       </header>
-      <div class="guide-progress" role="progressbar" [attr.aria-valuenow]="step() + 1" aria-valuemin="1" aria-valuemax="5" [attr.aria-label]="'Passaggio ' + (step() + 1) + ' di 5"><span [style.width.%]="((step() + 1) / steps.length) * 100"></span></div>
+      <div class="guide-progress" role="progressbar" [attr.aria-valuenow]="step() + 1" aria-valuemin="1" aria-valuemax="5" [attr.aria-label]="'Passaggio ' + (step() + 1) + ' di 5'"><span [style.width.%]="((step() + 1) / steps.length) * 100"></span></div>
       <div class="guide-content" aria-live="polite">
         <div class="guide-icon" aria-hidden="true">{{ current.icon }}</div>
         <p class="guide-eyebrow">{{ current.eyebrow }} <span>· {{ step() + 1 }} / {{ steps.length }}</span></p>
