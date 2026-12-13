@@ -112,6 +112,9 @@ export class TableComponent {
 
   // ---------- Puntate ----------
   /** Incremento scelto rispetto alla puntata corrente: da 0,20 € a 2,00 € per singola azione. */
+  readonly historyOpen = signal(false);
+  readonly amountDraft = signal<string | null>(null);
+  readonly canWager = computed(() => this.can('can_bet') || this.can('can_raise'));
   readonly raiseBy = signal(20);
   readonly legal = computed<LegalActionsDto | null>(() => this.isYourTurn() ? this.state()?.betting?.legal_actions ?? null : null);
   readonly isOpeningBet = computed(() => (this.legal()?.current_bet_cents ?? this.state()?.betting?.current_bet_cents ?? 0) === 0);
@@ -151,6 +154,7 @@ export class TableComponent {
   }
 
   private apply(state: GameStateDto, animate = true): void {
+    if (this.state()?.hand_number !== state.hand_number) this.historyOpen.set(false);
     this.clearAuto();
     if (!state.result) this.resultOpen.set(false);
     this.state.set(state);
@@ -199,12 +203,19 @@ export class TableComponent {
     this.raiseBy.set(Math.min(this.maxIncrement(), Math.max(this.minIncrement(), this.increment() + delta)));
   }
   onBetInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value.replace(',', '.').replace(/[^\d.]/g, '');
+    const input = event.target as HTMLInputElement;
+    const raw = input.value.replace(',', '.');
+    if (!/^\d*(?:\.\d{0,2})?$/.test(raw)) {
+      input.value = this.amountDraft() ?? this.euroInput(this.increment());
+      return;
+    }
+    this.amountDraft.set(input.value);
     const value = Number(raw);
     if (raw && Number.isFinite(value)) this.raiseBy.set(Math.round(value * 100));
   }
   /** Allinea il campo al valore effettivo dopo il limite 0,20–2,00 € (il binding non lo riscrive se invariato). */
   onBetBlur(event: Event): void {
+    this.amountDraft.set(null);
     this.raiseBy.set(this.increment());
     (event.target as HTMLInputElement).value = this.euroInput(this.increment());
   }
