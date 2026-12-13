@@ -1,14 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IonButton, IonContent, IonInput, IonItem, IonSelect, IonSelectOption, IonSpinner } from '@ionic/angular';
 import { GameApiService } from '../../core/services/game-api.service';
 import { CpuDifficulty } from '../../core/models/game.models';
+import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
 
 @Component({
   selector: 'lv-home',
   standalone: true,
-  imports: [FormsModule, IonContent, IonButton, IonInput, IonItem, IonSelect, IonSelectOption, IonSpinner],
+  imports: [FormsModule, RouterLink, IonContent, IonButton, IonInput, IonItem, IonSelect, IonSelectOption, IonSpinner, ThemeToggleComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })

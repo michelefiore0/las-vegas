@@ -7,6 +7,7 @@ import { CardDto, GameStateDto, HandEventDto, LegalActionsDto, PlayerAction } fr
 import { PlayingCardComponent } from '../../shared/components/playing-card/playing-card.component';
 import { PlayerSeatComponent, SeatBubble, SeatOutcome } from '../../shared/components/player-seat/player-seat.component';
 import { HandResultComponent } from '../../shared/components/hand-result/hand-result.component';
+import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
 
 interface FeedItem { seq:number; text:string; kind:string; }
 
@@ -17,7 +18,7 @@ const QUICK_RAISES = [20, 50, 100, 200];
 @Component({
   selector: 'lv-table',
   standalone: true,
-  imports: [IonContent, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent],
+  imports: [IonContent, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent, ThemeToggleComponent],
   templateUrl: './table.component.html',
   styleUrl: './table.component.scss'
 })

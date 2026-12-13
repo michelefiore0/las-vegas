@@ -129,3 +129,78 @@ ion-content { --background:var(--lv-page); }
 @keyframes card-match { 0% { transform:none; } 45% { transform:translateY(-14px) scale(1.06); opacity:1; } 100% { transform:translateY(-34px) scale(.85); opacity:0; } }
 
 @media (max-width:340px) { .opponent-grid { grid-template-columns:1fr; } .action-grid { gap:6px; } .action-button { font-size:9px; } .game-meta { font-size:9px; } }
+
+/* Contemporary felt table and iPhone-first control layout. */
+.topbar { grid-template-columns:1fr auto 1fr; }
+.topbar-actions { justify-self:end; display:flex; align-items:center; gap:9px; }
+.table-surface { border-color:var(--lv-table-edge); background:radial-gradient(ellipse at 50% 46%,color-mix(in srgb,var(--lv-table) 84%,#416950),var(--lv-table) 72%); color:#f5f2e7; box-shadow:0 20px 55px color-mix(in srgb,var(--lv-text) 16%,transparent),inset 0 1px 0 #ffffff12; }
+.table-surface .opponents-heading,.table-surface .board-caption,.table-surface .table-footer { color:#c6d2c8; }
+.table-surface .opponents-heading span:last-child,.table-surface .board-caption b { color:#e4c78c; }
+.table-surface .pot-display span { color:#d5dfd6; }
+.table-surface .pot-display strong { color:#fff9e9; }
+.table-surface .feed-item { color:#d1ddd3; }
+.table-surface .feed-item.latest { color:#fff9e9; }
+.table-surface .feed-item.kind-result.latest { color:#f0d393; }
+.table-surface .table-footer { border-color:#ffffff26; }
+.empty-card { border-color:#a8c0ad88; background:#ffffff0b; color:#ffffff86; }
+.player-panel { background:var(--lv-panel); }
+.field { --color:var(--lv-text); }
+ion-modal ion-header,ion-modal ion-toolbar { --background:var(--lv-panel); --color:var(--lv-text); }
+
+@media(max-width:599px) {
+  .game-shell { padding:calc(env(safe-area-inset-top) + 5px) 12px calc(env(safe-area-inset-bottom) + 18px); }
+  .topbar { height:54px; grid-template-columns:1fr auto 1fr; }
+  .topbar-actions { gap:6px; }
+  .quiet-button { min-height:42px; padding:0 10px; border-radius:999px; font-size:9px; }
+  .wordmark { font-size:13px; letter-spacing:.1em; }
+  .table-layout { margin:10px auto 24px; gap:11px; }
+  .game-meta { padding:0 4px; font-size:10px; }
+  .game-meta strong { font-size:14px; }
+  .meta-label { font-size:8px; }
+  .table-surface { padding:14px 11px 11px; border-radius:24px; }
+  .opponents-heading { margin-bottom:9px; font-size:9px; letter-spacing:.1em; }
+  .opponents-heading span:last-child { max-width:64%; text-align:right; line-height:1.35; }
+  .opponent-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:5px; }
+  .board-center { min-height:158px; padding:12px 0 8px; }
+  .pot-display span { font-size:9px; }
+  .pot-display strong { font-size:32px; }
+  .community-cards { gap:clamp(7px,2vw,12px); margin-top:12px; min-height:78px; }
+  .empty-card { width:clamp(45px,12vw,55px); height:clamp(66px,17vw,80px); border-radius:8px; }
+  .board-caption { margin-top:6px; font-size:9px; }
+  .feed { min-height:36px; margin-bottom:7px; }
+  .feed-item.latest { font-size:12px; }
+  .table-footer { gap:6px; padding-top:9px; font-size:8px; }
+  .player-panel { position:sticky; bottom:calc(env(safe-area-inset-bottom) + 7px); z-index:10; max-height:52dvh; overflow-y:auto; overscroll-behavior:contain; padding:13px 15px calc(13px + env(safe-area-inset-bottom)); border-radius:20px; background:color-mix(in srgb,var(--lv-panel) 94%,transparent); box-shadow:0 14px 40px color-mix(in srgb,#000 22%,transparent); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+  .player-summary { gap:10px; padding-bottom:11px; }
+  .you-avatar { width:34px; height:34px; flex-basis:34px; }
+  .you-identity small,.your-balance small { font-size:8px; }
+  .your-balance strong { font-size:16px; }
+  .turn-state { padding:8px 9px; font-size:8px; }
+  .hand-section { padding:11px 0 2px; }
+  .my-cards { min-height:90px; gap:8px; }
+  .my-card { --w:clamp(67px,19vw,78px); }
+  .actions-heading { margin:8px 0; font-size:10px; }
+  .actions-heading span { font-size:10px; }
+  .action-grid { grid-template-columns:1fr 1fr; gap:8px; }
+  .action-button { min-height:48px; height:48px; font-size:11px; }
+  .action-button.wide { grid-column:1/-1; }
+  .action-button small { font-size:10px; }
+  .bet-control { gap:9px; margin-top:10px; padding-top:10px; }
+  .bet-control label { font-size:10px; }
+  .amount-control { height:46px; }
+  .amount-control button { width:46px; }
+  .amount-control input { width:72px; }
+  .quick-raises { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .quick-raises button { min-height:42px; padding:0 5px; font-size:10px; }
+  .bet-hint { font-size:10px; }
+}
+@media(max-width:390px) {
+  .game-shell { padding-right:9px; padding-left:9px; }
+  .quiet-button { padding:0 8px; }
+  .wordmark { font-size:12px; }
+  .table-surface { padding-right:9px; padding-left:9px; }
+  .opponent-grid { gap:7px; }
+}
+@media(min-width:600px) {
+  .player-panel { border-radius:22px; }
+}

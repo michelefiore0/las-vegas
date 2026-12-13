@@ -3,7 +3,7 @@
     <header class="topbar">
       <button class="quiet-button" type="button" (click)="leave()" aria-label="Torna al menu">← <span>MENU</span></button>
       <a class="wordmark" routerLink="/" aria-label="Las Vegas home">LAS <strong>VEGAS</strong></a>
-      <button class="quiet-button" type="button" (click)="infoOpen.set(true)">INFO <span aria-hidden="true">ⓘ</span></button>
+      <div class="topbar-actions"><lv-theme-toggle /><button class="quiet-button" type="button" (click)="infoOpen.set(true)">INFO <span aria-hidden="true">ⓘ</span></button></div>
     </header>
 
     @if (loading()) {

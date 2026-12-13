@@ -9,20 +9,40 @@
 @import '@ionic/angular/css/text-transformation.css';
 @import '@ionic/angular/css/flex-utils.css';
 
-:root {
+:root, :root[data-theme='light'] {
   color-scheme: light;
-  --lv-page: #f3f6fa;
-  --lv-panel: #ffffff;
-  --lv-surface: #f8fafc;
-  --lv-soft: #edf2f8;
-  --lv-border: #dce4ee;
-  --lv-text: #172235;
-  --lv-muted: #718096;
-  --lv-accent: #356da8;
-  --lv-accent-strong: #245783;
-  --lv-accent-soft: #e8f1fb;
+  --lv-page: #f3efe5;
+  --lv-panel: #fffcf5;
+  --lv-surface: #f8f5ed;
+  --lv-soft: #ece7da;
+  --lv-border: #ddd5c5;
+  --lv-text: #1c2923;
+  --lv-muted: #68766d;
+  --lv-accent: #315d49;
+  --lv-accent-strong: #234634;
+  --lv-accent-soft: #e5eee7;
+  --lv-gold: #b48b4e;
+  --lv-table: #244a39;
+  --lv-table-edge: #173a2b;
   --ion-font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --ion-color-primary: #356da8;
+  --ion-color-primary: #315d49;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --lv-page: #101914;
+  --lv-panel: #1b2821;
+  --lv-surface: #23332a;
+  --lv-soft: #2b3c32;
+  --lv-border: #3a4b40;
+  --lv-text: #f1eee4;
+  --lv-muted: #a4b0a7;
+  --lv-accent: #83b394;
+  --lv-accent-strong: #c1dfc8;
+  --lv-accent-soft: #2c4435;
+  --lv-gold: #d4b06e;
+  --lv-table: #183728;
+  --lv-table-edge: #102a1e;
+  --ion-color-primary: #83b394;
 }
 * { box-sizing: border-box; }
 html, body { width:100%; min-width:320px; height:100%; margin:0; background:var(--lv-page); }
@@ -30,4 +50,4 @@ body { overscroll-behavior-y:none; color:var(--lv-text); }
 button, input, ion-button { -webkit-tap-highlight-color:transparent; }
 button:focus-visible, input:focus-visible, ion-button:focus-visible { outline:2px solid var(--lv-accent); outline-offset:3px; }
 ion-content { --overflow:auto; }
-ion-modal { --border-radius:20px 20px 0 0; --background:var(--lv-panel); }
+ion-modal { --border-radius:20px 20px 0 0; --background:var(--lv-panel); --color:var(--lv-text); }
