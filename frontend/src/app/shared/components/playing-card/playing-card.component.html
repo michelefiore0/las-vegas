@@ -1,0 +1,34 @@
+<article class="playing-card size-{{ size() }} suit-{{ suit() }} hl-{{ highlight() }}"
+         [class.is-down]="faceDown() && !flip()"
+         [class.is-flipping]="flip()"
+         [class.no-face]="!card()"
+         [style.--flip-delay]="delayMs() + 'ms'"
+         role="img"
+         [attr.aria-label]="faceDown() && !flip() ? 'Carta coperta' : label()">
+  <div class="inner">
+    @if (card(); as c) {
+      <div class="face front">
+        <span class="corner top"><b>{{ c.rank }}</b><lv-suit-icon class="corner-suit" [suit]="c.suit" /></span>
+        <span class="corner bottom" aria-hidden="true"><b>{{ c.rank }}</b><lv-suit-icon class="corner-suit" [suit]="c.suit" /></span>
+
+        @if (figure(); as f) {
+          <div class="figure">
+            <span class="figure-glyph" aria-hidden="true">{{ f.glyph }}</span>
+            <lv-suit-icon class="figure-suit" [suit]="c.suit" />
+          </div>
+          <span class="card-name">{{ f.name }}</span>
+        } @else if (isAce()) {
+          <div class="ace"><lv-suit-icon [suit]="c.suit" /></div>
+          <span class="card-name">Asso</span>
+        } @else {
+          <div class="pips">
+            @for (pip of pips(); track $index) {
+              <lv-suit-icon class="pip" [suit]="c.suit" [style.left.%]="pip.x" [style.top.%]="pip.y" />
+            }
+          </div>
+        }
+      </div>
+    }
+    <div class="face back" aria-hidden="true"><span>LV</span></div>
+  </div>
+</article>

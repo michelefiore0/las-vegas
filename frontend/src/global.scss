@@ -1,0 +1,33 @@
+@import '@ionic/angular/css/core.css';
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/display.css';
+@import '@ionic/angular/css/padding.css';
+@import '@ionic/angular/css/float-elements.css';
+@import '@ionic/angular/css/text-alignment.css';
+@import '@ionic/angular/css/text-transformation.css';
+@import '@ionic/angular/css/flex-utils.css';
+
+:root {
+  color-scheme: light;
+  --lv-page: #f3f6fa;
+  --lv-panel: #ffffff;
+  --lv-surface: #f8fafc;
+  --lv-soft: #edf2f8;
+  --lv-border: #dce4ee;
+  --lv-text: #172235;
+  --lv-muted: #718096;
+  --lv-accent: #356da8;
+  --lv-accent-strong: #245783;
+  --lv-accent-soft: #e8f1fb;
+  --ion-font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ion-color-primary: #356da8;
+}
+* { box-sizing: border-box; }
+html, body { width:100%; min-width:320px; height:100%; margin:0; background:var(--lv-page); }
+body { overscroll-behavior-y:none; color:var(--lv-text); }
+button, input, ion-button { -webkit-tap-highlight-color:transparent; }
+button:focus-visible, input:focus-visible, ion-button:focus-visible { outline:2px solid var(--lv-accent); outline-offset:3px; }
+ion-content { --overflow:auto; }
+ion-modal { --border-radius:20px 20px 0 0; --background:var(--lv-panel); }

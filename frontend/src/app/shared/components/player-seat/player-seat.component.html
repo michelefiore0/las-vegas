@@ -1,0 +1,27 @@
+<article class="seat" [class.active]="active()" [class.folded]="isFolded()" [class.eliminated]="player().eliminated"
+         [class.winner]="!!outcome()" [attr.data-outcome]="outcome()"
+         [attr.aria-label]="player().name + ', ' + (cardsCount() ?? player().cards_count) + ' carte, ' + status()">
+  @if (bubble(); as b) {
+    @for (k of [b.key]; track k) {
+      <span class="bubble bubble-{{ b.kind }}" role="status">{{ b.text }}</span>
+    }
+  }
+  @if (outcome()) {
+    <span class="win-chip"><b>{{ outcomeLabel() }}</b>@if (payoutCents() > 0) { +{{ money(payoutCents()) }} }</span>
+  }
+  <div class="avatar" aria-hidden="true">
+    {{ player().name.slice(0, 1).toUpperCase() }}
+    @if (isButton()) { <span class="dealer" title="Mazziere">D</span> }
+  </div>
+  <div class="details">
+    <strong class="name">{{ player().name }}</strong>
+    <span class="balance">{{ money(chipsCents() ?? player().chips_cents) }}</span>
+    <span class="hand-row">
+      <span class="backs" aria-hidden="true">
+        @for (i of backs(); track i) { <lv-playing-card [faceDown]="true" size="mini" /> }
+      </span>
+      <span class="cards-count"><b>{{ cardsCount() ?? player().cards_count }}</b> {{ (cardsCount() ?? player().cards_count) === 1 ? 'CARTA' : 'CARTE' }}</span>
+    </span>
+  </div>
+  <span class="status">{{ status() }}</span>
+</article>

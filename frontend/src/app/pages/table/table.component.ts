@@ -1,0 +1,274 @@
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { IonButton, IonButtons, IonContent, IonHeader, IonModal, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
+import { GameApiService } from '../../core/services/game-api.service';
+import { HandReplay } from '../../core/services/hand-replay';
+import { CardDto, GameStateDto, HandEventDto, LegalActionsDto, PlayerAction } from '../../core/models/game.models';
+import { PlayingCardComponent } from '../../shared/components/playing-card/playing-card.component';
+import { PlayerSeatComponent, SeatBubble, SeatOutcome } from '../../shared/components/player-seat/player-seat.component';
+import { HandResultComponent } from '../../shared/components/hand-result/hand-result.component';
+
+interface FeedItem { seq:number; text:string; kind:string; }
+
+/** Pausa prima di scoprire automaticamente le carte quando il giro di puntata è chiuso. */
+const AUTO_ADVANCE_MS = 700;
+const QUICK_RAISES = [20, 50, 100, 200];
+
+@Component({
+  selector: 'lv-table',
+  standalone: true,
+  imports: [IonContent, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent],
+  templateUrl: './table.component.html',
+  styleUrl: './table.component.scss'
+})
+export class TableComponent {
+  private readonly api = inject(GameApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly gameId = this.route.snapshot.paramMap.get('gameId') ?? '';
+  private autoTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly state = signal<GameStateDto | null>(null);
+  readonly loading = signal(true);
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly infoOpen = signal(false);
+  readonly resultOpen = signal(false);
+  private dismissedResultHand = 0;
+
+  readonly replay = new HandReplay(() => this.onReplayIdle());
+  readonly locked = computed(() => this.busy() || this.replay.running());
+
+  // ---------- Stato visualizzato (finale, oppure fotografia dell'evento in riproduzione) ----------
+  readonly snapshot = computed(() => {
+    if (!this.replay.running()) return null;
+    return this.replay.current()?.table ?? this.replay.events()[0]?.table ?? null;
+  });
+  readonly potCents = computed(() => this.snapshot()?.pot_cents ?? this.state()?.pot_cents ?? 0);
+  readonly board = computed(() => {
+    const board = this.state()?.board ?? [];
+    const count = this.snapshot()?.board_count;
+    return count === undefined ? board : board.slice(0, count);
+  });
+  readonly activePlayerId = computed(() => {
+    if (this.replay.running()) {
+      const event = this.replay.current();
+      return event?.kind === 'action' ? event.player_id : null;
+    }
+    return this.state()?.current_player_id ?? null;
+  });
+
+  readonly human = computed(() => this.state()?.players.find(player => player.id === 'human'));
+  readonly opponents = computed(() => this.state()?.players.filter(player => player.id !== 'human') ?? []);
+  readonly isYourTurn = computed(() => !this.replay.running() && this.state()?.current_player_id === 'human');
+
+  /** Mano umana durante il replay: le carte abbinate restano visibili finché il loro evento non è mostrato. */
+  readonly humanHand = computed<Array<{ card:CardDto; matching:boolean }>>(() => {
+    const finalHand = (this.human()?.hand ?? []).map(card => ({ card, matching:false }));
+    if (!this.replay.running()) return finalHand;
+    const cursor = this.replay.cursor();
+    const pending = this.replay.events()
+      .filter(e => e.kind === 'match' && e.player_id === 'human' && e.seq >= cursor)
+      .flatMap(e => (e.data.cards ?? []).map(card => ({ card, matching: e.seq === cursor })));
+    return [...pending, ...finalHand];
+  });
+  readonly humanChips = computed(() => this.snapshot()?.chips_cents['human'] ?? this.human()?.chips_cents ?? 0);
+
+  /** Ultima azione di ciascun giocatore nel giro corrente (azzerata a ogni carta comune scoperta). */
+  readonly bubbles = computed(() => {
+    const map = new Map<string, SeatBubble>();
+    for (const e of this.replay.shown()) {
+      if (e.kind === 'hand_start' || e.kind === 'reveal') map.clear();
+      else if (e.kind === 'action' && e.player_id) map.set(e.player_id, { text: this.actionLabel(e), kind: e.data.action!, key: e.seq });
+      else if (e.kind === 'match' && e.player_id) map.set(e.player_id, { text: `ABBINA ${e.data.cards?.map(c => c.rank).join(' + ')}`, kind: 'match', key: e.seq });
+    }
+    return map;
+  });
+
+  readonly feed = computed<FeedItem[]>(() => {
+    const items: FeedItem[] = [];
+    for (const e of this.replay.shown()) items.push({ seq: e.seq, text: this.describe(e), kind: e.data.action ?? e.kind });
+    return items.slice(-6).reverse();
+  });
+
+  readonly outcomes = computed(() => {
+    const map = new Map<string, SeatOutcome>();
+    const result = this.state()?.result;
+    if (!result || this.replay.running()) return map;
+    for (const [id, payout] of Object.entries(result.payouts_cents)) {
+      if (payout <= 0) continue;
+      if (result.reason === 'las_vegas') map.set(id, 'vegas');
+      else if (result.reason === 'uncontested') map.set(id, 'uncontested');
+      else {
+        const high = result.maxima.includes(id), low = result.minima.includes(id);
+        map.set(id, high && low ? 'both' : high ? 'high' : 'low');
+      }
+    }
+    return map;
+  });
+
+  // ---------- Puntate ----------
+  /** Incremento scelto rispetto alla puntata corrente: da 0,20 € a 2,00 € per singola azione. */
+  readonly raiseBy = signal(20);
+  readonly legal = computed<LegalActionsDto | null>(() => this.isYourTurn() ? this.state()?.betting?.legal_actions ?? null : null);
+  readonly isOpeningBet = computed(() => (this.legal()?.current_bet_cents ?? this.state()?.betting?.current_bet_cents ?? 0) === 0);
+  readonly minIncrement = computed(() => { const l = this.legal(); return l ? l.min_raise_to_cents - l.current_bet_cents : 20; });
+  readonly maxIncrement = computed(() => { const l = this.legal(); return l ? Math.max(0, l.max_raise_to_cents - l.current_bet_cents) : 200; });
+  readonly increment = computed(() => Math.min(this.maxIncrement(), Math.max(this.minIncrement(), this.raiseBy())));
+  readonly targetCents = computed(() => (this.legal()?.current_bet_cents ?? 0) + this.increment());
+  readonly addNowCents = computed(() => this.targetCents() - (this.legal()?.own_contribution_cents ?? 0));
+  readonly quickRaises = computed(() => {
+    const max = this.maxIncrement();
+    const options = QUICK_RAISES.filter(v => v >= this.minIncrement() && v <= max);
+    return options.includes(max) || max < this.minIncrement() ? options : [...options, max];
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); });
+    if (!this.gameId) {
+      this.error.set('Identificativo partita mancante.');
+      this.loading.set(false);
+      return;
+    }
+    this.api.getGame(this.gameId).subscribe({
+      next: state => {
+        if (state.hand_number === 0) this.beginFirstHand();
+        else { this.apply(state, false); this.loading.set(false); }
+      },
+      error: error => { this.error.set(error.message || 'Impossibile caricare la partita.'); this.loading.set(false); }
+    });
+  }
+
+  private beginFirstHand(): void {
+    this.busy.set(true);
+    this.api.startHand(this.gameId).subscribe({
+      next: state => { this.apply(state); this.loading.set(false); this.busy.set(false); },
+      error: error => { this.error.set(error.message || 'Impossibile iniziare la mano.'); this.loading.set(false); this.busy.set(false); }
+    });
+  }
+
+  private apply(state: GameStateDto, animate = true): void {
+    this.clearAuto();
+    if (!state.result) this.resultOpen.set(false);
+    this.state.set(state);
+    this.replay.sync(state, animate);
+  }
+
+  /** Fine replay: apre il risultato o, se nessuno deve agire, scopre le carte successive. */
+  private onReplayIdle(): void {
+    const state = this.state();
+    if (!state) return;
+    if (state.result) {
+      if (this.dismissedResultHand !== state.hand_number) this.resultOpen.set(true);
+      return;
+    }
+    if (state.betting_closed && !this.error()) {
+      this.autoTimer = setTimeout(() => this.nextStage(), AUTO_ADVANCE_MS);
+    }
+  }
+  private clearAuto(): void { if (this.autoTimer) clearTimeout(this.autoTimer); this.autoTimer = null; }
+
+  can(key: 'can_check' | 'can_call' | 'can_fold' | 'can_bet' | 'can_raise' | 'max_raise_to_cents'): boolean {
+    const legal = this.legal();
+    return !!legal && Boolean(legal[key]);
+  }
+  money(cents: number): string {
+    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+  }
+  stageLabel(game: GameStateDto): string {
+    if (game.result && !this.replay.running()) return 'MANO CONCLUSA';
+    return ({ 0: 'PRIMO GIRO DI PUNTATE', 2: 'PRIME DUE CARTE', 3: 'TERZA CARTA', 4: 'QUARTA CARTA' } as Record<number, string>)[this.board().length] ?? '';
+  }
+  emptyBoard(count: number): number[] { return Array.from({ length: Math.max(0, 4 - count) }, (_, index) => index); }
+
+  setRaise(cents: number): void { this.raiseBy.set(cents); }
+  adjustBet(delta: number): void {
+    this.raiseBy.set(Math.min(this.maxIncrement(), Math.max(this.minIncrement(), this.increment() + delta)));
+  }
+  onBetInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement).value.replace(',', '.').replace(/[^\d.]/g, '');
+    const value = Number(raw);
+    if (raw && Number.isFinite(value)) this.raiseBy.set(Math.round(value * 100));
+  }
+  /** Allinea il campo al valore effettivo dopo il limite 0,20–2,00 € (il binding non lo riscrive se invariato). */
+  onBetBlur(event: Event): void {
+    this.raiseBy.set(this.increment());
+    (event.target as HTMLInputElement).value = this.euroInput(this.increment());
+  }
+  euroInput(cents: number): string { return (cents / 100).toFixed(2).replace('.', ','); }
+
+  act(action: PlayerAction): void {
+    if (this.busy()) return;
+    if (this.replay.running()) return;
+    this.error.set(''); this.busy.set(true);
+    const amount = this.targetCents();
+    this.api.submitAction(this.gameId, { action, ...(['bet', 'raise'].includes(action) ? { amount_cents: amount } : {}) }).subscribe({
+      next: state => { this.apply(state); this.busy.set(false); },
+      error: error => { this.error.set(error.message || 'Azione non valida.'); this.busy.set(false); }
+    });
+  }
+  nextStage(): void {
+    if (this.busy()) return;
+    this.clearAuto();
+    this.busy.set(true);
+    this.api.nextStage(this.gameId).subscribe({
+      next: state => { this.apply(state); this.busy.set(false); },
+      error: error => { this.error.set(error.message || 'Impossibile avanzare.'); this.busy.set(false); }
+    });
+  }
+  startNextHand(): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.api.startHand(this.gameId).subscribe({
+      next: state => { this.apply(state); this.busy.set(false); },
+      error: error => { this.error.set(error.message || 'Impossibile iniziare una nuova mano.'); this.busy.set(false); }
+    });
+  }
+  closeResult(): void {
+    this.dismissedResultHand = this.state()?.hand_number ?? 0;
+    this.resultOpen.set(false);
+  }
+  reopenResult(): void { this.resultOpen.set(true); }
+  leave(): void { void this.router.navigate(['/']); }
+
+  // ---------- Testi della cronaca ----------
+  private name(id: string | null): string {
+    return this.state()?.players.find(p => p.id === id)?.name ?? id ?? '';
+  }
+  cardName(card: CardDto): string {
+    const rank = ({ 1: 'Asso', 8: 'Fante', 9: 'Cavallo', 10: 'Re' } as Record<number, string>)[card.rank] ?? String(card.rank);
+    return `${rank} di ${card.suit}`;
+  }
+  private actionLabel(e: HandEventDto): string {
+    const d = e.data;
+    switch (d.action) {
+      case 'check': return 'CHECK';
+      case 'fold': return 'FOLD';
+      case 'call': return `CALL ${this.money(d.paid_cents ?? 0)}`;
+      case 'bet': return `PUNTA ${this.money(d.total_cents ?? 0)}`;
+      case 'raise': return `RILANCIA A ${this.money(d.total_cents ?? 0)}`;
+      default: return '';
+    }
+  }
+  private describe(e: HandEventDto): string {
+    const who = e.player_id === 'human' ? 'Tu' : this.name(e.player_id);
+    const d = e.data;
+    switch (e.kind) {
+      case 'hand_start': return `Nuova mano: ante ${this.money(d.ante_cents ?? 20)} a testa, 3 carte a ciascuno.`;
+      case 'reveal': return `${(d.cards?.length ?? 0) > 1 ? 'Scoperte' : 'Scoperta'}: ${(d.cards ?? []).map(c => this.cardName(c)).join(', ')}.`;
+      case 'match': return `${who} ${e.player_id === 'human' ? 'abbini' : 'abbina'} ${(d.cards ?? []).map(c => this.cardName(c)).join(' e ')}.`;
+      case 'result': return d.reason === 'las_vegas' ? 'LAS VEGAS! Piatto assegnato.' : d.reason === 'showdown' ? 'Showdown: si contano le carte rimaste.' : 'Tutti gli altri hanno passato: piatto assegnato.';
+      case 'action': {
+        const human = e.player_id === 'human';
+        switch (d.action) {
+          case 'check': return `${who} ${human ? 'fai' : 'fa'} check.`;
+          case 'fold': return `${who} ${human ? 'lasci' : 'lascia'} la mano (fold).`;
+          case 'call': return `${who} ${human ? 'vedi' : 'vede'} con ${this.money(d.paid_cents ?? 0)}.`;
+          case 'bet': return `${who} ${human ? 'punti' : 'punta'} ${this.money(d.total_cents ?? 0)}.`;
+          case 'raise': return `${who} ${human ? 'rilanci' : 'rilancia'} a ${this.money(d.total_cents ?? 0)}.`;
+        }
+      }
+    }
+    return '';
+  }
+}

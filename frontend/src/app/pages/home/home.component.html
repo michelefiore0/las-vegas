@@ -1,0 +1,31 @@
+<ion-content [fullscreen]="true">
+  <main class="landing-shell">
+    <div class="brand-mark" aria-hidden="true">♠</div>
+    <p class="eyebrow">IL TAVOLO È PRONTO</p>
+    <h1>LAS <em>VEGAS</em></h1>
+    <p class="intro">Il tavolo è tuo. Le carte decidono tutto.</p>
+    <div class="feature-row"><span>40 CARTE</span><i></i><span>4–8 GIOCATORI</span><i></i><span>25 € INIZIALI</span></div>
+
+    <section class="setup-card" aria-labelledby="setup-title">
+      <div class="section-kicker" id="setup-title"><span>01</span> CONFIGURA IL TAVOLO</div>
+      <label class="field-label" for="playerName">COME TI CHIAMI?</label>
+      <ion-item class="field" lines="none"><ion-input id="playerName" [(ngModel)]="name" maxlength="24" placeholder="Giocatore" autocomplete="nickname"></ion-input></ion-item>
+
+      <label class="field-label" for="playerCount">NUMERO DI GIOCATORI</label>
+      <ion-item class="field" lines="none"><ion-select id="playerCount" [(ngModel)]="cpuCount" interface="popover" toggleIcon="chevron-down"><ion-select-option [value]="3">3 avversari</ion-select-option><ion-select-option [value]="4">4 avversari</ion-select-option><ion-select-option [value]="5">5 avversari</ion-select-option><ion-select-option [value]="6">6 avversari</ion-select-option><ion-select-option [value]="7">7 avversari</ion-select-option></ion-select></ion-item>
+
+      <fieldset class="difficulty-field"><legend class="field-label">LIVELLO DEGLI AVVERSARI</legend><div class="difficulty">
+        <button type="button" [class.selected]="difficulty === 'easy'" [attr.aria-pressed]="difficulty === 'easy'" (click)="difficulty = 'easy'">FACILE</button>
+        <button type="button" [class.selected]="difficulty === 'medium'" [attr.aria-pressed]="difficulty === 'medium'" (click)="difficulty = 'medium'">MEDIA</button>
+        <button type="button" [class.selected]="difficulty === 'hard'" [attr.aria-pressed]="difficulty === 'hard'" (click)="difficulty = 'hard'">DIFFICILE</button>
+      </div></fieldset>
+
+      <p class="setup-hint">Tutti partono con 25,00 €. La partita termina quando restano tre giocatori.</p>
+      <ion-button expand="block" class="start-button" [disabled]="loading()" (click)="create()">
+        @if (loading()) { <ion-spinner name="crescent"></ion-spinner> } @else { ENTRA AL TAVOLO <span>↗</span> }
+      </ion-button>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    </section>
+    <div class="footnote">CARTE NAPOLETANE <span>•</span> STRATEGIA <span>•</span> FORTUNA</div>
+  </main>
+</ion-content>

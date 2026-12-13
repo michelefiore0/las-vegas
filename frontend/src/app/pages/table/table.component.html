@@ -1,0 +1,152 @@
+<ion-content [fullscreen]="true">
+  <div class="game-shell">
+    <header class="topbar">
+      <button class="quiet-button" type="button" (click)="leave()" aria-label="Torna al menu">← <span>MENU</span></button>
+      <a class="wordmark" routerLink="/" aria-label="Las Vegas home">LAS <strong>VEGAS</strong></a>
+      <button class="quiet-button" type="button" (click)="infoOpen.set(true)">INFO <span aria-hidden="true">ⓘ</span></button>
+    </header>
+
+    @if (loading()) {
+      <div class="state-message"><ion-spinner name="crescent"></ion-spinner><span>Preparazione del tavolo…</span></div>
+    }
+    @if (error() && !state()) {
+      <div class="state-message error-state"><p>{{ error() }}</p><ion-button (click)="leave()">TORNA AL MENU</ion-button></div>
+    }
+
+    @if (state(); as game) {
+      <main class="table-layout">
+        <section class="game-meta" aria-label="Informazioni mano">
+          <div><span class="meta-label">MANO</span><strong>#{{ game.hand_number }}</strong></div>
+          <div class="stage-label">{{ stageLabel(game) }}</div>
+          <div class="pot-meta"><span class="meta-label">PIATTO</span><strong>{{ money(potCents()) }}</strong></div>
+        </section>
+
+        <section class="table-surface" [class.has-result]="!!game.result" aria-label="Tavolo di gioco">
+          <div class="opponents-heading"><span>GIOCATORI</span><span>{{ opponents().length }} AVVERSARI · CARTE RIMANENTI SEMPRE VISIBILI</span></div>
+          <div class="opponent-grid" [class.players-6]="opponents().length >= 6">
+            @for (player of opponents(); track player.id) {
+              <lv-player-seat [player]="player"
+                              [active]="activePlayerId() === player.id"
+                              [chipsCents]="snapshot()?.chips_cents?.[player.id] ?? null"
+                              [cardsCount]="snapshot()?.cards_count?.[player.id] ?? null"
+                              [folded]="snapshot() ? snapshot()!.folded.includes(player.id) : null"
+                              [bubble]="bubbles().get(player.id) ?? null"
+                              [isButton]="game.button_player_id === player.id"
+                              [outcome]="outcomes().get(player.id) ?? null"
+                              [payoutCents]="game.result?.payouts_cents?.[player.id] ?? 0" />
+            }
+          </div>
+
+          <div class="board-center">
+            <div class="pot-display"><span>MONTEPREMI</span>
+              @for (p of [potCents()]; track p) { <strong class="pot-value">{{ money(p) }}</strong> }
+            </div>
+            <div class="community-cards" aria-label="Carte comuni">
+              @for (card of board(); track card.suit + card.rank) { <lv-playing-card class="board-card" [card]="card" [flip]="true" /> }
+              @for (slot of emptyBoard(board().length); track slot) {
+                <div class="empty-card" aria-label="Carta comune non ancora scoperta"><span>＋</span></div>
+              }
+            </div>
+            <div class="board-caption">CARTE COMUNI <b>{{ board().length }}/4</b></div>
+          </div>
+
+          <div class="feed" aria-live="polite" aria-label="Cronaca della mano">
+            @for (item of feed(); track item.seq; let first = $first) {
+              <p class="feed-item kind-{{ item.kind }}" [class.latest]="first">{{ item.text }}</p>
+            }
+          </div>
+
+          <footer class="table-footer">
+            <span><i class="live-dot"></i> {{ replay.running() ? 'AZIONI IN CORSO…' : 'PARTITA IN CORSO' }}</span>
+            @if (replay.running()) { <button type="button" class="skip-button" (click)="replay.skip()">SALTA ANIMAZIONE ⏭</button> }
+            <span>ANTE {{ money(20) }}</span>
+          </footer>
+        </section>
+
+        <section class="player-panel" aria-label="Le tue carte e le tue azioni"
+                 [attr.data-outcome]="outcomes().get('human') ?? null">
+          <div class="player-summary">
+            <div class="you-identity"><span class="you-avatar">{{ human()?.name?.slice(0, 1)?.toUpperCase() || 'T' }}@if (game.button_player_id === 'human') { <i class="dealer">D</i> }</span><div><small>IL TUO POSTO</small><strong>{{ human()?.name || 'Tu' }}</strong></div></div>
+            <div class="your-balance"><small>SALDO</small><strong>{{ money(humanChips()) }}</strong></div>
+            <div class="turn-state" [class.is-active]="isYourTurn()"><i></i>{{ isYourTurn() ? 'TOCCA A TE' : 'IN ATTESA' }}</div>
+          </div>
+
+          <div class="hand-section">
+            <div class="section-heading"><span>LE TUE CARTE</span><b>{{ humanHand().length }} / 3</b></div>
+            <div class="my-cards">
+              @for (item of humanHand(); track item.card.suit + item.card.rank) {
+                <lv-playing-card class="my-card" [class.matching]="item.matching" [card]="item.card" size="large" [highlight]="item.matching ? 'match' : 'none'" />
+              }
+              @if (humanHand().length === 0) { <span class="empty-hand">{{ human()?.folded ? 'Hai lasciato la mano' : 'Nessuna carta in mano' }}</span> }
+              @if (bubbles().get('human'); as b) { <span class="my-bubble bubble-{{ b.kind }}">{{ b.text }}</span> }
+            </div>
+          </div>
+
+          @if (game.result && !replay.running()) {
+            <div class="result-panel" role="status"><span class="result-icon">{{ game.result.reason === 'las_vegas' ? '✦' : '✓' }}</span><div><strong>{{ game.result.reason === 'las_vegas' ? 'LAS VEGAS!' : game.result.reason === 'showdown' ? 'FINE MANO' : 'PIATTO ASSEGNATO' }}</strong><p>{{ (game.result.payouts_cents['human'] ?? 0) > 0 ? 'Hai vinto ' + money(game.result.payouts_cents['human']) : 'Nessuna vincita in questa mano' }}</p></div><button type="button" class="link-button" (click)="reopenResult()">RIVEDI</button></div>
+          }
+          @if (game.game_over && !replay.running()) {
+            <div class="result-panel final-result"><div><strong>PARTITA TERMINATA</strong><p>Podio dei tre superstiti</p></div></div>
+            <ion-button expand="block" class="primary-action" (click)="leave()">TORNA AL MENU</ion-button>
+          } @else if (game.result && !replay.running()) {
+            <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="startNextHand()">NUOVA MANO <span>→</span></ion-button>
+          } @else if (game.betting_closed && !replay.running()) {
+            <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="nextStage()">{{ busy() ? 'SCOPRO LE CARTE…' : 'SCOPRI LE PROSSIME CARTE' }} <span>→</span></ion-button>
+          } @else {
+            <div class="actions-heading"><strong>LE TUE MOSSE</strong><span>{{ isYourTurn() ? 'Scegli come giocare' : replay.running() ? 'Gli avversari stanno giocando…' : 'Attendi il tuo turno' }}</span></div>
+            <div class="action-grid">
+              <ion-button class="action-button fold" [disabled]="!can('can_fold') || locked()" (click)="act('fold')">FOLD</ion-button>
+              @if (can('can_call')) {
+                <ion-button class="action-button secondary" [disabled]="locked()" (click)="act('call')">CALL <small>{{ money(legal()?.call_amount_cents || 0) }}</small></ion-button>
+              } @else {
+                <ion-button class="action-button secondary" [disabled]="!can('can_check') || locked()" (click)="act('check')">CHECK</ion-button>
+              }
+              @if (isOpeningBet()) {
+                <ion-button class="action-button primary wide" [disabled]="!can('can_bet') || locked()" (click)="act('bet')">PUNTA {{ money(targetCents()) }}</ion-button>
+              } @else {
+                <ion-button class="action-button primary wide" [disabled]="!can('can_raise') || locked()" (click)="act('raise')">RILANCIA A {{ money(targetCents()) }}</ion-button>
+              }
+            </div>
+
+            <div class="bet-control" [class.disabled]="!(can('can_bet') || can('can_raise'))">
+              <div class="bet-row">
+                <label for="betAmount">{{ isOpeningBet() ? 'PUNTATA' : 'RILANCIO' }} <small>(da {{ money(minIncrement()) }} a {{ money(maxIncrement()) }})</small></label>
+                <div class="amount-control">
+                  <button type="button" aria-label="Riduci di 10 centesimi" [disabled]="locked() || increment() <= minIncrement()" (click)="adjustBet(-10)">−</button>
+                  <span>{{ isOpeningBet() ? '€' : '+€' }}</span>
+                  <input id="betAmount" type="text" inputmode="decimal" autocomplete="off" [disabled]="locked() || !(can('can_bet') || can('can_raise'))" [value]="euroInput(increment())" (input)="onBetInput($event)" (blur)="onBetBlur($event)" (keydown.enter)="onBetBlur($event)">
+                  <button type="button" aria-label="Aumenta di 10 centesimi" [disabled]="locked() || increment() >= maxIncrement()" (click)="adjustBet(10)">+</button>
+                </div>
+              </div>
+              <div class="quick-raises" role="group" aria-label="Importi rapidi">
+                @for (v of quickRaises(); track v) {
+                  <button type="button" [class.selected]="increment() === v" [disabled]="locked() || !(can('can_bet') || can('can_raise'))" (click)="setRaise(v)">{{ v === maxIncrement() && v !== 200 ? 'MAX' : '+' + money(v) }}</button>
+                }
+              </div>
+              <small class="bet-hint">
+                @if (isOpeningBet()) { Puntata minima {{ money(20) }}, massima {{ money(200) }} per azione. }
+                @else { Puntata attuale {{ money(legal()?.current_bet_cents ?? game.betting?.current_bet_cents ?? 0) }} · totale nel giro {{ money(targetCents()) }} · aggiungi ora {{ money(addNowCents()) }}. Rilancio massimo +{{ money(200) }} per azione. }
+              </small>
+            </div>
+          }
+          @if (error() && state()) { <p class="inline-error" role="alert">{{ error() }}</p> }
+        </section>
+      </main>
+    }
+  </div>
+
+  <ion-modal [isOpen]="infoOpen()" (didDismiss)="infoOpen.set(false)" [breakpoints]="[0, 0.55, 0.9]" [initialBreakpoint]="0.55" handle="true">
+    <ng-template>
+      <ion-header><ion-toolbar><ion-title>Statistiche tavolo</ion-title><ion-buttons slot="end"><ion-button (click)="infoOpen.set(false)">CHIUDI</ion-button></ion-buttons></ion-toolbar></ion-header>
+      <div class="info-list">
+        @for (player of state()?.players || []; track player.id) {
+          <div class="info-player"><div><strong>{{ player.name }}</strong><small>{{ player.hands_won }} mani · {{ player.las_vegas }} Las Vegas · vinti {{ money(player.total_winnings_cents) }} · {{ player.cards_count }} carte · {{ player.eliminated ? 'Eliminato' : player.folded ? 'Fold' : 'In gioco' }}</small></div><strong>{{ money(player.chips_cents) }}</strong></div>
+        }
+      </div>
+    </ng-template>
+  </ion-modal>
+</ion-content>
+
+@if (resultOpen() && state()?.result) {
+  <lv-hand-result [state]="state()!" [busy]="busy()" (next)="startNextHand()" (closed)="closeResult()" (leave)="leave()" />
+}

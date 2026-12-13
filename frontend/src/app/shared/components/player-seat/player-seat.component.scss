@@ -1,0 +1,49 @@
+:host { display:block; min-width:0; }
+.seat { position:relative; min-width:0; min-height:86px; display:flex; align-items:center; gap:9px; padding:12px 10px 10px; border:1px solid var(--lv-border); border-radius:13px; background:var(--lv-surface); color:var(--lv-text); transition:border-color .18s, background .18s, opacity .18s, box-shadow .25s; }
+.seat.active { border-color:var(--lv-accent); background:var(--lv-accent-soft); box-shadow:0 0 0 2px color-mix(in srgb,var(--lv-accent) 18%,transparent); }
+.seat.folded,.seat.eliminated { opacity:.48; }
+.seat.winner { opacity:1; }
+.seat[data-outcome="high"] { border-color:#e0a526; box-shadow:0 0 0 2px #e0a52655, 0 8px 22px #e0a52633; }
+.seat[data-outcome="low"] { border-color:#4a90d9; box-shadow:0 0 0 2px #4a90d955, 0 8px 22px #4a90d933; }
+.seat[data-outcome="both"], .seat[data-outcome="vegas"] { border-color:#e0a526; background:linear-gradient(135deg,#fff8e4,#eef5ff); box-shadow:0 0 0 2px #e0a52677, 0 8px 26px #e0a52644; }
+.seat[data-outcome="uncontested"] { border-color:#38a169; box-shadow:0 0 0 2px #38a16955; }
+
+.avatar { position:relative; flex:0 0 34px; width:34px; height:34px; display:grid; place-items:center; border-radius:50%; background:#25344a; color:#e7edf5; font-weight:800; font-size:13px; }
+.dealer { position:absolute; right:-6px; bottom:-5px; width:17px; height:17px; display:grid; place-items:center; border:1.5px solid #fff; border-radius:50%; background:#f5c542; color:#3a2a12; font-size:8px; font-weight:900; }
+.details { min-width:0; display:grid; gap:2px; }
+.name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.balance { color:var(--lv-muted); font-size:11px; font-variant-numeric:tabular-nums; }
+.hand-row { display:flex; align-items:center; gap:6px; margin-top:3px; }
+.backs { display:flex; }
+.backs lv-playing-card + lv-playing-card { margin-left:-9px; }
+.cards-count { width:max-content; max-width:100%; padding:3px 6px; border-radius:5px; background:#dce7f4; color:#25476c; font-size:9px; font-weight:800; letter-spacing:.04em; white-space:nowrap; }
+.cards-count b { font-size:11px; }
+.status { margin-left:auto; align-self:flex-start; color:var(--lv-muted); font-size:8px; font-weight:800; letter-spacing:.05em; white-space:nowrap; }
+.seat.active .status { color:var(--lv-accent-strong); }
+
+/* Fumetto con l'ultima azione del giocatore nel giro. */
+.bubble { position:absolute; z-index:3; top:-11px; left:50%; transform:translateX(-50%); max-width:calc(100% + 12px); padding:4px 9px; border-radius:999px; background:#34445a; color:#fff; font-size:10px; font-weight:900; letter-spacing:.03em; white-space:nowrap; box-shadow:0 4px 12px #0206173a; }
+.bubble-bet, .bubble-raise { background:var(--lv-accent); }
+.bubble-raise { background:linear-gradient(135deg,#e0702a,#c2414b); }
+.bubble-call { background:#2f7d55; }
+.bubble-check { background:#64748b; }
+.bubble-fold { background:#9b3d46; }
+.bubble-match { background:#e0a526; color:#3a2a12; }
+
+.win-chip { position:absolute; z-index:2; right:8px; bottom:-10px; display:flex; gap:5px; padding:3px 8px; border-radius:999px; background:#3a2a12; color:#f5c542; font-size:9px; font-weight:900; letter-spacing:.04em; white-space:nowrap; }
+.seat[data-outcome="low"] .win-chip { background:#173253; color:#bcdcff; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bubble { animation:bubble-pop .45s cubic-bezier(.2,1.4,.4,1) both; }
+  .seat.active { animation:seat-breathe 1.6s ease-in-out infinite; }
+  .seat.winner { animation:seat-win .9s ease-out both; }
+  .win-chip { animation:chip-rise .6s .2s ease-out both; }
+}
+@keyframes bubble-pop { from { opacity:0; transform:translate(-50%, 8px) scale(.6); } to { opacity:1; transform:translate(-50%, 0) scale(1); } }
+@keyframes seat-breathe { 0%,100% { box-shadow:0 0 0 2px color-mix(in srgb,var(--lv-accent) 18%,transparent); } 50% { box-shadow:0 0 0 5px color-mix(in srgb,var(--lv-accent) 28%,transparent); } }
+@keyframes seat-win { 0% { transform:scale(1); } 40% { transform:scale(1.05); } 100% { transform:scale(1); } }
+@keyframes chip-rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+@media(max-width:390px) { .seat { gap:6px; padding:10px 6px 7px; } .avatar { flex-basis:27px; width:27px; height:27px; font-size:11px; } .name { font-size:10px; } .balance { font-size:9px; } .status { font-size:7px; } .cards-count { font-size:8px; padding:2px 4px; } .backs { display:none; } .bubble { font-size:9px; padding:3px 7px; } }
+
+@media (max-width:340px) { .seat { min-height:76px; } .status { display:none; } }

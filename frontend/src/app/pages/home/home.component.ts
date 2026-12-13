@@ -1,0 +1,36 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { IonButton, IonContent, IonInput, IonItem, IonSelect, IonSelectOption, IonSpinner } from '@ionic/angular';
+import { GameApiService } from '../../core/services/game-api.service';
+import { CpuDifficulty } from '../../core/models/game.models';
+
+@Component({
+  selector: 'lv-home',
+  standalone: true,
+  imports: [FormsModule, IonContent, IonButton, IonInput, IonItem, IonSelect, IonSelectOption, IonSpinner],
+  templateUrl: './home.component.html',
+  styleUrl: './home.component.scss'
+})
+export class HomeComponent {
+  private readonly api = inject(GameApiService);
+  private readonly router = inject(Router);
+  name = '';
+  cpuCount = 3;
+  difficulty: CpuDifficulty = 'medium';
+  readonly loading = signal(false);
+  readonly error = signal('');
+
+  create(): void {
+    if (this.loading()) return;
+    this.loading.set(true);
+    this.error.set('');
+    this.api.createGame({ human_name: this.name.trim() || 'Tu', cpu_count: this.cpuCount, difficulty: this.difficulty }).subscribe({
+      next: response => { void this.router.navigate(['/table', response.game_id]); },
+      error: error => {
+        this.error.set(error?.error?.detail || 'Backend non raggiungibile. Avvia il server Python e riprova.');
+        this.loading.set(false);
+      }
+    });
+  }
+}

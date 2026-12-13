@@ -1,0 +1,136 @@
+<div class="backdrop" (click)="closed.emit()" aria-hidden="true"></div>
+
+<section class="dialog reason-{{ reason() }}" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-subtitle">
+  @if (celebrate()) {
+    <div class="confetti" aria-hidden="true">
+      @for (c of confetti; track $index) {
+        <i [style.left.%]="c.x" [style.background]="c.color" [style.--delay]="c.delay + 'ms'" [style.--rot]="c.rot + 'deg'" [style.--dur]="c.dur + 'ms'"></i>
+      }
+    </div>
+  }
+
+  <header class="head">
+    <span class="kicker">MANO #{{ state().hand_number }} · PIATTO <b>{{ money(result().pot_cents) }}</b></span>
+    <h2 id="result-title" class="title">{{ title() }}</h2>
+    <p id="result-subtitle" class="subtitle">{{ subtitle() }}</p>
+  </header>
+
+  @switch (reason()) {
+    @case ('showdown') {
+      <div class="sides">
+        <div class="side side-high">
+          <div class="side-head"><span class="arrow" aria-hidden="true">▲</span><div><small>PUNTEGGIO PIÙ ALTO</small><strong>50% del piatto</strong></div></div>
+          @for (e of highs(); track e.player.id; let i = $index) {
+            <div class="entry" [class.me]="e.isHuman">
+              <div class="entry-name">{{ e.player.name }}@if (e.isHuman) { <em>TU</em> }</div>
+              <div class="entry-cards">
+                @for (c of e.cards; track $index; let j = $index) {
+                  <lv-playing-card [card]="c" [flip]="true" [delayMs]="cardDelay('high', i, j)" highlight="high" />
+                } @empty { <span class="no-cards">Nessuna carta residua</span> }
+              </div>
+              <div class="entry-foot" [style.--d]="totalDelay('high', i, e.cards.length) + 'ms'">
+                <span class="total">{{ e.total }} <small>PUNTI</small></span>
+                <span class="payout">+{{ money(e.payout) }}</span>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="side side-low">
+          <div class="side-head"><span class="arrow" aria-hidden="true">▼</span><div><small>PUNTEGGIO PIÙ BASSO</small><strong>50% del piatto</strong></div></div>
+          @for (e of lows(); track e.player.id; let i = $index) {
+            <div class="entry" [class.me]="e.isHuman">
+              <div class="entry-name">{{ e.player.name }}@if (e.isHuman) { <em>TU</em> }</div>
+              <div class="entry-cards">
+                @for (c of e.cards; track $index; let j = $index) {
+                  <lv-playing-card [card]="c" [flip]="true" [delayMs]="cardDelay('low', i, j)" highlight="low" />
+                } @empty { <span class="no-cards">Nessuna carta residua</span> }
+              </div>
+              <div class="entry-foot" [style.--d]="totalDelay('low', i, e.cards.length) + 'ms'">
+                <span class="total">{{ e.total }} <small>PUNTI</small></span>
+                <span class="payout">+{{ money(e.payout) }}</span>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (others().length) {
+        <div class="others">
+          <small>ALTRI GIOCATORI ALLO SHOWDOWN · PUNTEGGIO INTERMEDIO, NESSUNA VINCITA</small>
+          <div class="others-row">
+            @for (e of others(); track e.player.id; let i = $index) {
+              <div class="other" [class.me]="e.isHuman">
+                <span>{{ e.player.name }}</span>
+                <div class="entry-cards">
+                  @for (c of e.cards; track $index; let j = $index) {
+                    <lv-playing-card [card]="c" [flip]="true" [delayMs]="cardDelay('other', i, j)" size="small" />
+                  }
+                </div>
+                <b class="fade-in" [style.--d]="totalDelay('other', i, e.cards.length) + 'ms'">{{ e.total }} pt</b>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @case ('las_vegas') {
+      <div class="vegas">
+        @for (e of vegasWinners(); track e.player.id; let i = $index) {
+          <div class="entry vegas-entry" [class.me]="e.isHuman">
+            <div class="entry-name">{{ e.player.name }}@if (e.isHuman) { <em>TU</em> }</div>
+            <div class="entry-cards">
+              @for (c of e.cards; track $index; let j = $index) {
+                <lv-playing-card [card]="c" [flip]="true" [delayMs]="450 + (i * 3 + j) * 260" highlight="vegas" size="large" />
+              }
+            </div>
+            <div class="entry-foot" [style.--d]="(450 + (i * 3 + e.cards.length) * 260 + 300) + 'ms'">
+              <span class="total">3 CARTE ABBINATE</span>
+              <span class="payout big">+{{ money(e.payout) }}</span>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @default {
+      <div class="uncontested">
+        @for (e of vegasWinners(); track e.player.id) {
+          <div class="entry" [class.me]="e.isHuman">
+            <div class="entry-name">{{ e.player.name }}@if (e.isHuman) { <em>TU</em> }</div>
+            <div class="entry-cards">
+              @for (k of [0, 1, 2]; track k) { <lv-playing-card [faceDown]="true" /> }
+            </div>
+            <div class="entry-foot" [style.--d]="'500ms'"><span class="total">ULTIMO IN GIOCO</span><span class="payout big">+{{ money(e.payout) }}</span></div>
+          </div>
+        }
+      </div>
+    }
+  }
+
+  <p class="human-line" [class.won]="humanPayout() > 0" role="status">
+    @if (humanPayout() > 0) { Hai vinto <b>{{ money(humanPayout()) }}</b> }
+    @else { Questa mano non ti porta vincite. }
+  </p>
+
+  @if (state().game_over) {
+    <div class="podium" aria-label="Podio finale">
+      <small>PARTITA TERMINATA · PODIO</small>
+      <ol>
+        @for (p of podium(); track p.id; let i = $index) {
+          <li class="place-{{ i + 1 }}" [class.me]="p.id === 'human'"><span class="medal">{{ i + 1 }}</span><strong>{{ p.name }}</strong><b>{{ money(p.chips_cents) }}</b></li>
+        }
+      </ol>
+    </div>
+    <div class="actions">
+      <button #primary type="button" class="cta" (click)="leave.emit()">TORNA AL MENU</button>
+      <button type="button" class="ghost" (click)="closed.emit()">Guarda il tavolo</button>
+    </div>
+  } @else {
+    <div class="actions">
+      <button #primary type="button" class="cta" [disabled]="busy()" (click)="next.emit()">NUOVA MANO <span aria-hidden="true">→</span></button>
+      <button type="button" class="ghost" (click)="closed.emit()">Guarda il tavolo</button>
+    </div>
+  }
+</section>

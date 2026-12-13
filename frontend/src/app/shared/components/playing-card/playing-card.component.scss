@@ -1,0 +1,116 @@
+:host { display:inline-block; perspective:600px; }
+
+.playing-card {
+  --w: clamp(44px, 7vw, 64px);
+  position:relative;
+  width:var(--w);
+  aspect-ratio: 5 / 7.4;
+  container-type:inline-size;
+  border-radius:9%/6%;
+}
+.size-mini { --w: 20px; }
+.size-small { --w: 40px; }
+.size-large { --w: clamp(64px, 10.5vw, 86px); }
+
+.inner {
+  position:absolute; inset:0;
+  transform-style:preserve-3d;
+  border-radius:inherit;
+}
+.face {
+  position:absolute; inset:0;
+  border-radius:inherit;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+  overflow:hidden;
+}
+.is-down .inner, .no-face .inner { transform:rotateY(180deg); }
+
+/* ---------- Fronte ---------- */
+.front {
+  background:
+    radial-gradient(120% 90% at 50% 0%, #fffdf6 0%, #fbf5e6 60%, #f3e8cf 100%);
+  border:1px solid #d8c9a6;
+  box-shadow:0 4px 12px #0206172b, inset 0 0 0 2.5cqw #fffdf6, inset 0 0 0 3.2cqw #d9c59a;
+  color:#3a2a12;
+}
+.corner {
+  position:absolute; z-index:2;
+  display:flex; flex-direction:column; align-items:center;
+  width:20cqw;
+  line-height:1;
+}
+.corner b { font-size:19cqw; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.corner-suit { width:13cqw; height:13cqw; margin-top:1cqw; }
+.corner.top { top:6cqw; left:5cqw; }
+.corner.bottom { right:5cqw; bottom:6cqw; transform:rotate(180deg); }
+.suit-coppe .corner b, .suit-denari .corner b { color:#a8282f; }
+.suit-spade .corner b { color:#244d74; }
+.suit-bastoni .corner b { color:#335518; }
+
+.pips { position:absolute; inset:14% 20% 14% 20%; }
+.pip { position:absolute; width:30cqw; height:30cqw; transform:translate(-50%, -50%); }
+
+.ace { position:absolute; inset:20% 16% 26%; display:grid; place-items:center; }
+.ace lv-suit-icon { width:62cqw; height:62cqw; filter:drop-shadow(0 1.5cqw 1.5cqw #7a4a1033); }
+
+.figure {
+  position:absolute; inset:16% 14% 24%;
+  display:grid; place-items:center;
+  border-radius:8cqw;
+  background:linear-gradient(180deg, #f6e7c1, #ead6a4);
+  border:1px solid #cdb37a;
+}
+.figure-glyph { font-size:58cqw; line-height:1; font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2",serif; }
+.suit-coppe .figure-glyph, .suit-denari .figure-glyph { color:#a8282f; }
+.suit-spade .figure-glyph { color:#244d74; }
+.suit-bastoni .figure-glyph { color:#335518; }
+.figure-suit { position:absolute; right:-6cqw; bottom:-6cqw; width:30cqw; height:30cqw; filter:drop-shadow(0 1cqw 1cqw #0003); }
+
+.card-name {
+  position:absolute; left:0; right:0; bottom:7.5cqw; z-index:1;
+  text-align:center;
+  font-size:11.5cqw; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+  color:#5b4520;
+}
+/* Nelle carte mini c'è spazio solo per il dorso. */
+.size-mini .card-name, .size-mini .corner.bottom { display:none; }
+
+/* ---------- Dorso ---------- */
+.back {
+  transform:rotateY(180deg);
+  display:grid; place-items:center;
+  border:1px solid #1e3a5f;
+  background:
+    repeating-linear-gradient(45deg, #ffffff14 0 3cqw, transparent 3cqw 9cqw),
+    repeating-linear-gradient(-45deg, #ffffff14 0 3cqw, transparent 3cqw 9cqw),
+    linear-gradient(160deg, #2b5d93, #173253);
+  box-shadow:0 3px 9px #02061733, inset 0 0 0 4cqw #173253, inset 0 0 0 5cqw #7fb0e0aa;
+}
+.back span { font-size:22cqw; font-weight:900; letter-spacing:.05em; color:#cfe3f8; text-shadow:0 1px 0 #0b1a2d; }
+.size-mini .back span { display:none; }
+
+/* ---------- Evidenziazioni (risultato e abbinamenti) ---------- */
+.hl-high .front { box-shadow:0 0 0 2px #e0a526, 0 0 18px #e0a526aa, inset 0 0 0 2.5cqw #fffdf6, inset 0 0 0 3.2cqw #d9c59a; }
+.hl-low .front { box-shadow:0 0 0 2px #4a90d9, 0 0 18px #4a90d9aa, inset 0 0 0 2.5cqw #fffdf6, inset 0 0 0 3.2cqw #d9c59a; }
+.hl-vegas .front { box-shadow:0 0 0 2px #f5c542, 0 0 26px #f5c542, inset 0 0 0 2.5cqw #fffdf6, inset 0 0 0 3.2cqw #d9c59a; }
+.hl-match .front { box-shadow:0 0 0 2px #38a169, 0 0 14px #38a16999, inset 0 0 0 2.5cqw #fffdf6, inset 0 0 0 3.2cqw #d9c59a; }
+
+/* ---------- Movimento (solo se l'utente non ha chiesto di ridurlo) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .is-flipping .inner { animation:card-flip .7s cubic-bezier(.2,.7,.2,1) var(--flip-delay, 0ms) both; }
+  .hl-vegas { animation:vegas-pulse 1.4s ease-in-out var(--flip-delay, 0ms) 3; }
+}
+@keyframes card-flip {
+  0% { transform:rotateY(180deg) translateY(0) scale(1); }
+  50% { transform:rotateY(90deg) translateY(-8%) scale(1.08); }
+  100% { transform:rotateY(0deg) translateY(0) scale(1); }
+}
+@keyframes vegas-pulse {
+  0%, 100% { transform:scale(1); }
+  50% { transform:scale(1.07); }
+}
+
+@media (forced-colors: active) {
+  .front, .back { border:2px solid CanvasText; }
+}
