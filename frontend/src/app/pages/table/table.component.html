@@ -72,11 +72,11 @@
           </div>
 
           <footer class="table-footer">
-            <button type="button" class="skip-button sound" aria-label="Suoni del tavolo"
-                    [attr.aria-pressed]="audio.enabled()" (click)="audio.toggle()">
+            <button type="button" class="skip-button sound" [attr.aria-label]="audio.enabled() && !audio.ready() ? 'Attiva audio' : 'Suoni del tavolo'"
+                    [attr.aria-pressed]="audio.enabled() && audio.ready()" (click)="audio.enabled() && !audio.ready() ? audio.preview() : audio.toggle()">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 9H7L12 5V19L7 15H3Z"/>
-                @if (audio.enabled()) { <path d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/> }
+                @if (audio.enabled() && audio.ready()) { <path d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/> }
                 @else { <path d="M16 10L21 15M21 10L16 15"/> }
               </svg>
             </button>
@@ -134,6 +134,12 @@
           Suoni del tavolo
           <input type="checkbox" [checked]="audio.enabled()" (change)="audio.toggle()">
         </label>
+        @if (audio.enabled()) {
+          <div class="number-option">
+            <span role="status">{{ audio.ready() ? 'Audio attivo' : 'Audio sospeso' }}</span>
+            <button type="button" class="audio-preview" (click)="audio.preview()">Prova audio</button>
+          </div>
+        }
         <label class="number-option">
           Mostra i numeri sulle carte
           <input type="checkbox" [checked]="cardSettings.numbers()" (change)="cardSettings.toggleNumbers()">

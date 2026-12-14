@@ -20,7 +20,12 @@ const QUICK_RAISES = [20, 50, 100, 200];
 
 @Component({
   selector: 'lv-table',
-  host: { '(click)': 'audio.unlock()', '(keydown)': 'audio.unlock()' },
+  host: {
+    '(click)': 'audio.unlock()',
+    '(keydown)': 'audio.unlock()',
+    '(window:pageshow)': 'audio.resumeIfActive()',
+    '(document:visibilitychange)': 'audio.resumeIfActive()'
+  },
   standalone: true,
   imports: [IonContent, IonFooter, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent, ThemeToggleComponent, GameGuideComponent],
   templateUrl: './table.component.html',
@@ -43,7 +48,7 @@ export class TableComponent {
   readonly resultOpen = signal(false);
   private dismissedResultHand = 0;
 
-  readonly audio = new TableAudio();
+  readonly audio = inject(TableAudio);
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private frame = 0;
   private motions: Animation[] = [];
@@ -186,7 +191,7 @@ export class TableComponent {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); this.audio.destroy(); });
+    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); });
     if (!this.gameId) {
       this.error.set('Identificativo partita mancante.');
       this.loading.set(false);
@@ -323,6 +328,10 @@ export class TableComponent {
     this.resultOpen.set(false);
   }
   reopenResult(): void { this.resultOpen.set(true); }
+  ionViewDidLeave(): void {
+    this.audio.stop();
+  }
+
   leave(): void {
     this.clearAuto();
     this.replay.destroy();

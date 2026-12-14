@@ -14,7 +14,7 @@
 
     <section class="setup-card" aria-labelledby="setup-title">
       @if (saved(); as game) {
-        <ion-button expand="block" class="resume" [disabled]="loading()" [routerLink]="['/table', game.id]">
+        <ion-button expand="block" class="resume" (click)="audio.unlock()" [disabled]="loading()" [routerLink]="['/table', game.id]">
           <span>Riprendi partita<small>{{ game.setup.human_name }} · Mano {{ game.state.hand_number || 1 }}</small></span>
           <span aria-hidden="true">→</span>
         </ion-button>
