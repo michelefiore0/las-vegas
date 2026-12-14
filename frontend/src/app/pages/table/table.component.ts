@@ -1,5 +1,6 @@
+import { TableAudio } from './table-audio';
 import { CardSettings } from '../../shared/components/playing-card/card-settings.service';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonModal, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
 import { GameApiService } from '../../core/services/game-api.service';
@@ -19,6 +20,7 @@ const QUICK_RAISES = [20, 50, 100, 200];
 
 @Component({
   selector: 'lv-table',
+  host: { '(click)': 'audio.unlock()', '(keydown)': 'audio.unlock()' },
   standalone: true,
   imports: [IonContent, IonFooter, IonButton, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonSpinner, RouterLink, PlayingCardComponent, PlayerSeatComponent, HandResultComponent, ThemeToggleComponent, GameGuideComponent],
   templateUrl: './table.component.html',
@@ -41,7 +43,54 @@ export class TableComponent {
   readonly resultOpen = signal(false);
   private dismissedResultHand = 0;
 
-  readonly replay = new HandReplay(() => this.onReplayIdle());
+  readonly audio = new TableAudio();
+  private readonly root = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private frame = 0;
+  private motions: Animation[] = [];
+  readonly replay = new HandReplay(() => this.onReplayIdle(), event => this.present(event));
+
+  private stopMotion(): void {
+    cancelAnimationFrame(this.frame);
+    this.motions.forEach(animation => animation.cancel());
+    this.motions = [];
+  }
+
+  private present(event: HandEventDto): void {
+    this.stopMotion();
+    if (this.guideOpen() || document.hidden) return;
+    this.audio.play(event);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.frame = requestAnimationFrame(() => {
+      const pot = this.root.querySelector('.chip-stack');
+      if (!pot || !pot.animate) return;
+      const delta = (from: Element, to: Element) => {
+        const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+        return `translate(${a.left - b.left + (a.width - b.width)/2}px,${a.top - b.top + (a.height - b.height)/2}px)`;
+      };
+      if (event.kind === 'hand_start') {
+        const deck = this.root.querySelector('.deck');
+        if (!deck) return;
+        this.root.querySelectorAll('.my-card').forEach((card, i) => {
+          this.motions.push(card.animate([
+            { transform: delta(deck, card) + ' rotate(-22deg) scale(.3)', opacity: 0 },
+            { opacity: 1, offset: .22 },
+            { transform: 'none', opacity: 1 }
+          ], { duration: 390, delay: i * 120, easing: 'ease-out', fill: 'backwards' }));
+        });
+      } else if (event.data.paid_cents) {
+        const seat = Array.from(this.root.querySelectorAll('[data-seat]'))
+          .find(el => el.getAttribute('data-seat') === event.player_id);
+        if (!seat) return;
+        const origin = delta(seat, pot);
+        pot.querySelectorAll('.flying-chip').forEach((chip, i) => {
+          this.motions.push(chip.animate([
+            { transform: origin + ' rotate(-120deg)', opacity: 1 },
+            { transform: 'none', opacity: 1 }
+          ], { duration: 340, delay: i * 60, easing: 'ease-in-out' }));
+        });
+      }
+    });
+  }
   readonly locked = computed(() => this.busy() || this.replay.running());
 
   // ---------- Stato visualizzato (finale, oppure fotografia dell'evento in riproduzione) ----------
@@ -137,7 +186,7 @@ export class TableComponent {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); });
+    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); this.audio.destroy(); });
     if (!this.gameId) {
       this.error.set('Identificativo partita mancante.');
       this.loading.set(false);
@@ -180,6 +229,7 @@ export class TableComponent {
 
   /** Fine replay: apre il risultato o, se nessuno deve agire, scopre le carte successive. */
   private onReplayIdle(): void {
+    this.stopMotion();
     const state = this.state();
     if (!state) return;
     if (state.result) {

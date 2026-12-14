@@ -129,3 +129,20 @@
   .dialog { border:2px solid CanvasText; }
   .title { color:CanvasText; background:none; }
 }
+
+@media (prefers-reduced-motion:no-preference) {
+  .reason-las_vegas .title { position:relative; }
+  .reason-las_vegas .title::after {
+    content:'';
+    position:absolute;
+    inset:-15% 0;
+    pointer-events:none;
+    background:radial-gradient(ellipse,#ffcc4944,transparent 70%);
+    animation:vegas-glow 1.2s ease-out both;
+  }
+}
+@keyframes vegas-glow {
+  0% { opacity:0; transform:scale(.3); }
+  45% { opacity:1; }
+  100% { opacity:0; transform:scale(1.35); }
+}

@@ -29,7 +29,7 @@ export class HandReplay {
   private handNumber = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly onIdle: () => void) {}
+  constructor(private readonly onIdle: () => void, private readonly onStep?: (event: HandEventDto) => void) {}
 
   /**
    * Aggiorna gli eventi a partire dal nuovo stato.
@@ -60,6 +60,7 @@ export class HandReplay {
     const next = this.events().find(e => e.seq > this.cursor());
     if (!next) { this.finish(); return; }
     this.cursor.set(next.seq);
+    this.onStep?.(next);
     if (next.seq >= this.lastSeq()) {
       // Lascia il tempo di vedere l'ultimo evento prima di sbloccare l'interfaccia.
       this.timer = setTimeout(() => this.finish(), DELAYS[next.kind]);

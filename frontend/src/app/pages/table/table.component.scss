@@ -138,16 +138,12 @@ button:disabled { opacity:.45; }
 @media (prefers-reduced-motion: no-preference) {
   .feed-item.latest { animation:feed-in .35s ease-out both; }
   .pot-value { display:inline-block; animation:pot-bump .45s cubic-bezier(.2,1.4,.4,1); }
-  .my-card { animation:deal-in .45s cubic-bezier(.2,.9,.3,1) both; }
-  .my-card:nth-child(2) { animation-delay:.12s; }
-  .my-card:nth-child(3) { animation-delay:.24s; }
   .my-card.matching { animation:card-match .9s ease-in-out both; }
   .my-bubble { animation:feed-in .35s ease-out both; }
 }
 @keyframes feed-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 @keyframes pot-bump { 0% { transform:scale(1); } 40% { transform:scale(1.12); color:var(--lv-accent); } 100% { transform:scale(1); } }
-@keyframes deal-in { from { opacity:0; transform:translateY(-40px) rotate(-8deg) scale(.8); } to { opacity:1; transform:none; } }
-@keyframes card-match { 0% { transform:none; } 45% { transform:translateY(-14px) scale(1.06); opacity:1; } 100% { transform:translateY(-34px) scale(.85); opacity:0; } }
+@keyframes card-match { 0% { transform:none; } 45% { filter:drop-shadow(0 0 8px #f7cc55); transform:translateY(-14px) scale(1.06); opacity:1; } 100% { transform:translateY(-34px) scale(.85); opacity:0; } }
 
 
 /* Contemporary felt table and iPhone-first control layout. */
@@ -307,3 +303,26 @@ ion-modal ion-header,ion-modal ion-toolbar { --background:var(--lv-panel); --col
   border-bottom:1px solid var(--lv-border);
 }
 .number-option input { width:22px; height:22px; accent-color:var(--lv-accent); }
+.pot-display { display:flex; align-items:center; justify-content:center; gap:9px; }
+.deck {
+  width:16px; height:23px; margin-right:3px;
+  border-radius:3px; border:1px solid #fff9dc;
+  background:repeating-linear-gradient(45deg,#24446b 0 2px,#46739e 2px 3px);
+  box-shadow:1px 1px #183553,2px 2px #f4edce,3px 3px #183553,4px 4px #f4edce;
+  transform:rotate(-12deg);
+}
+.chip-stack { position:relative; width:19px; height:19px; z-index:2; }
+.chip {
+  position:absolute; inset:0; border-radius:50%;
+  background:radial-gradient(circle,#b33525 36%,#ffe8b0 38% 44%,#a82c21 46% 52%,transparent 54%),
+    repeating-conic-gradient(#fff0cc 0 20deg,#c43927 20deg 60deg);
+  box-shadow:0 2px #781f19,0 3px #f6dab0,0 5px #781f19,0 6px 6px #0005;
+}
+.flying-chip { opacity:0; pointer-events:none; box-shadow:0 2px #781f19,0 4px 5px #0005; }
+@media (prefers-reduced-motion:no-preference) {
+  .before-deal .my-card { opacity:0; }
+}
+
+.activity .sound { width:44px; display:grid; place-items:center; }
+.activity .sound[aria-pressed="false"] { color:#c6d2c8; }
+@media(max-width:390px) { .activity .table-footer { gap:2px; } }

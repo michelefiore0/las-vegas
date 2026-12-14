@@ -28,7 +28,7 @@
           </div>
           <div class="opponent-grid" [attr.data-count]="opponents().length">
             @for (player of opponents(); track player.id) {
-              <lv-player-seat [player]="player"
+              <lv-player-seat [player]="player" [attr.data-seat]="player.id"
                               [active]="activePlayerId() === player.id"
                               [chipsCents]="snapshot()?.chips_cents?.[player.id] ?? null"
                               [cardsCount]="snapshot()?.cards_count?.[player.id] ?? null"
@@ -41,7 +41,13 @@
           </div>
 
           <div class="board-center">
-            <div class="pot-display"><span>MONTEPREMI</span>
+            <div class="pot-display">
+              <div class="deck" aria-hidden="true"></div>
+              <span>PIATTO</span>
+              <div class="chip-stack" aria-hidden="true">
+                <i class="chip"></i>
+                @for (i of [0,1,2]; track i) { <i class="chip flying-chip"></i> }
+              </div>
               @for (p of [potCents()]; track p) { <strong class="pot-value">{{ money(p) }}</strong> }
             </div>
             <div class="community-cards" aria-label="Carte comuni">
@@ -61,6 +67,14 @@
           </div>
 
           <footer class="table-footer">
+            <button type="button" class="skip-button sound" aria-label="Suoni del tavolo"
+                    [attr.aria-pressed]="audio.enabled()" (click)="audio.toggle()">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 9H7L12 5V19L7 15H3Z"/>
+                @if (audio.enabled()) { <path d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/> }
+                @else { <path d="M16 10L21 15M21 10L16 15"/> }
+              </svg>
+            </button>
             @if (feed().length > 1) {
               <button type="button" class="skip-button" [attr.aria-expanded]="historyOpen()" (click)="historyOpen.set(!historyOpen())">{{ historyOpen() ? 'Chiudi' : 'Cronaca' }}</button>
             }
@@ -73,7 +87,7 @@
 
         <section class="player-panel" aria-label="Le tue carte e le tue azioni"
                  [attr.data-outcome]="outcomes().get('human') ?? null">
-          <div class="player-summary">
+          <div class="player-summary" data-seat="human">
             <div class="you-identity"><span class="you-avatar">{{ human()?.name?.slice(0, 1)?.toUpperCase() || 'T' }}@if (game.button_player_id === 'human') { <i class="dealer">D</i> }</span><div><small>IL TUO POSTO</small><strong>{{ human()?.name || 'Tu' }}</strong></div></div>
             <div class="your-balance"><small>SALDO</small><strong>{{ money(humanChips()) }}</strong></div>
             <div [hidden]="isYourTurn()" class="turn-state" [class.is-active]="isYourTurn()"><i></i>{{ isYourTurn() ? 'TOCCA A TE' : game.result && !replay.running() ? 'FINE MANO' : 'IN ATTESA' }}</div>
@@ -81,7 +95,7 @@
 
           <div class="hand-section">
             <div class="section-heading"><span>LE TUE CARTE</span><b>{{ humanHand().length }} / 3</b></div>
-            <div class="my-cards" role="group" aria-label="Le tue carte">
+            <div class="my-cards" [class.before-deal]="replay.running() && replay.cursor() === 0" role="group" aria-label="Le tue carte">
               @for (item of humanHand(); track item.card.suit + item.card.rank) {
                 <lv-playing-card class="my-card" [class.matching]="item.matching" [card]="item.card" size="large" [highlight]="item.matching ? 'match' : 'none'" />
               }
@@ -111,6 +125,10 @@
     <ng-template>
       <ion-header><ion-toolbar><ion-title>Statistiche tavolo</ion-title><ion-buttons slot="end"><ion-button (click)="infoOpen.set(false)">CHIUDI</ion-button></ion-buttons></ion-toolbar></ion-header>
       <div class="info-list">
+        <label class="number-option">
+          Suoni del tavolo
+          <input type="checkbox" [checked]="audio.enabled()" (change)="audio.toggle()">
+        </label>
         <label class="number-option">
           Mostra i numeri sulle carte
           <input type="checkbox" [checked]="cardSettings.numbers()" (change)="cardSettings.toggleNumbers()">
