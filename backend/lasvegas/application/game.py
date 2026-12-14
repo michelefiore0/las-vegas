@@ -52,8 +52,6 @@ class Game:
         if self.is_over:
             raise RuntimeError('Partita terminata: dopo l’ante resterebbero tre o meno superstiti.')
         active_indices = [i for i, p in enumerate(self.players) if p.is_active]
-        if self.button_index not in active_indices:
-            self.button_index = active_indices[0] - 1
         self.button_index = next(i for i in active_indices if i > self.button_index) if any(i > self.button_index for i in active_indices) else active_indices[0]
         self.hand_number += 1
         self.hand = Hand(self.players, self.deck, ante_cents=self.config.ante_cents)

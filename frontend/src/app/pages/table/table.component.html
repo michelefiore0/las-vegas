@@ -104,7 +104,7 @@
               @for (item of humanHand(); track item.card.suit + item.card.rank) {
                 <lv-playing-card class="my-card" [class.matching]="item.matching" [card]="item.card" size="large" [highlight]="item.matching ? 'match' : 'none'" />
               }
-              @if (humanHand().length === 0) { <span class="empty-hand">{{ human()?.folded ? 'Hai lasciato la mano' : 'Nessuna carta in mano' }}</span> }
+              @if (humanHand().length === 0) { <span class="empty-hand">{{ human()?.eliminated ? 'Crediti insufficienti per continuare' : human()?.folded ? 'Hai lasciato la mano' : 'Nessuna carta in mano' }}</span> }
               @if (bubbles().get('human'); as b) { <span class="my-bubble bubble-{{ b.kind }}">{{ b.text }}</span> }
             </div>
           </div>
@@ -112,8 +112,11 @@
           @if (game.result && !replay.running()) {
             <div class="result-panel" role="status"><span class="result-icon">{{ game.result.reason === 'las_vegas' ? '✦' : '✓' }}</span><div><strong>{{ game.result.reason === 'las_vegas' ? 'LAS VEGAS!' : game.result.reason === 'showdown' ? 'FINE MANO' : 'PIATTO ASSEGNATO' }}</strong><p>{{ (game.result.payouts_cents['human'] ?? 0) > 0 ? 'Hai vinto ' + money(game.result.payouts_cents['human']) : 'Nessuna vincita in questa mano' }}</p></div><button type="button" class="link-button" (click)="reopenResult()">RIVEDI</button></div>
           }
+          @if (human()?.eliminated && !game.game_over && !replay.running()) {
+            <div class="result-panel" role="status"><div><strong>SEI FUORI DALLA PARTITA</strong><p>Non hai abbastanza crediti per la prossima mano. Puoi continuare a seguire il tavolo.</p></div></div>
+          }
           @if (game.game_over && !replay.running()) {
-            <div class="result-panel final-result"><div><strong>PARTITA TERMINATA</strong><p>Podio dei tre superstiti</p></div></div>
+            <div class="result-panel final-result"><div><strong>PARTITA TERMINATA</strong><p>La partita termina quando rimangono al massimo tre giocatori con crediti sufficienti.</p></div></div>
             <ion-button expand="block" class="primary-action" (click)="leave()">TORNA AL MENU</ion-button>
           } @else if (game.result && !replay.running()) {
             <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="startNextHand()">NUOVA MANO <span>→</span></ion-button>

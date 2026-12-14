@@ -155,3 +155,19 @@ def test_simultaneous_las_vegas_splits_the_pot():
     hand._match_all()
     assert hand.finished
     assert hand.result.payouts_cents == {'0': 40, '1': 40}
+
+
+def test_button_moves_to_next_survivor_when_previous_dealer_is_eliminated():
+    from lasvegas.application.game import Game, GameConfig
+    from lasvegas.domain.player import Player
+
+    players = [Player(str(i), str(i)) for i in range(6)]
+    game = Game(players, GameConfig(end_survivors=3), seed=1)
+    game.start_hand()
+    assert game.button_index == 0
+    players[0].eliminated = True
+    game.start_hand()
+    assert game.button_index == 1
+    players[1].eliminated = True
+    game.start_hand()
+    assert game.button_index == 2
