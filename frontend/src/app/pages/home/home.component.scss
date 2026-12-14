@@ -67,3 +67,36 @@ h1 em { color:var(--lv-accent); font-style:normal; }
 .install { width:min(100%,470px); margin:14px auto; line-height:1.5; font-size:14px; }
 .install summary { padding:12px; text-align:center; font-weight:700; color:var(--lv-accent-strong); cursor:pointer; }
 .invite-whatsapp { display:inline-flex; align-items:center; min-height:44px; margin:4px 0 8px; padding:0 16px; border-radius:12px; background:#157d45; color:#fff; font-weight:700; text-decoration:none; }
+.mode-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:26px; }
+.lobby-heading, .lobby-section-title, .room-code, .cpu-card { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.lobby-heading { margin:4px 0 18px; }
+.lobby-heading h2 { margin:4px 0 0; font-size:23px; letter-spacing:-.04em; }
+.lobby-eyebrow, .room-code small { color:var(--lv-muted); font-size:10px; font-weight:850; letter-spacing:.12em; }
+.live-badge { display:flex; align-items:center; gap:6px; padding:7px 9px; border-radius:20px; background:var(--lv-accent-soft); color:var(--lv-accent-strong); font-size:10px; font-weight:900; }
+.live-badge i, .lobby-player i { width:7px; height:7px; border-radius:50%; background:#4d9b6b; }
+.room-code { padding:15px; border:1px solid var(--lv-border); border-radius:15px; background:var(--lv-surface); }
+.room-code div { display:grid; gap:4px; min-width:0; }
+.room-code strong { font-size:clamp(20px,6vw,27px); letter-spacing:.1em; user-select:all; }
+.room-code button { min-height:40px; padding:0 12px; border:1px solid var(--lv-border); border-radius:10px; background:var(--lv-panel); color:var(--lv-accent-strong); font-weight:800; }
+.invite-whatsapp { display:flex; justify-content:center; gap:10px; min-height:46px; margin:9px 0 0; }
+.invite-whatsapp span { margin-left:auto; }
+.lobby-section { margin:24px 0 16px; }
+.lobby-section-title strong { font-size:15px; }
+.lobby-section-title span, .presence-note { color:var(--lv-muted); font-size:11px; }
+.player-list { margin-top:10px; border:1px solid var(--lv-border); border-radius:14px; overflow:hidden; }
+.lobby-player { display:flex; align-items:center; gap:10px; padding:9px 11px; font-size:13px; font-weight:750; }
+.lobby-player + .lobby-player { border-top:1px solid var(--lv-border); }
+.lobby-player > span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.lobby-player small, .cpu-card small { display:block; margin-top:2px; color:var(--lv-muted); font-size:10px; font-weight:500; }
+.player-avatar { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; background:var(--lv-accent-soft); color:var(--lv-accent-strong); font-weight:900; }
+.presence-note { display:block; margin-top:8px; line-height:1.4; }
+.cpu-card { padding:14px; border:1px solid var(--lv-border); border-radius:14px; background:var(--lv-surface); }
+.cpu-card strong { font-size:13px; }
+.cpu-control { display:flex; align-items:center; gap:10px; }
+.cpu-control button { width:40px; height:40px; border:1px solid var(--lv-border); border-radius:10px; background:var(--lv-panel); color:var(--lv-text); font-size:22px; }
+.cpu-control button:disabled { opacity:.35; }
+.cpu-control output, .cpu-total { min-width:18px; text-align:center; font-size:16px; font-weight:900; }
+.ready-note { display:grid; gap:4px; margin-top:12px; padding:12px 14px; border-radius:12px; background:var(--lv-accent-soft); color:var(--lv-accent-strong); font-size:12px; }
+.ready-note small { font-size:11px; line-height:1.4; }
+.waiting-note { text-align:center; color:var(--lv-muted); font-size:13px; }
+.leave-room { display:block; min-height:44px; margin:10px auto 0; padding:0 12px; border:0; background:transparent; color:var(--lv-muted); font-size:12px; font-weight:700; }

@@ -27,8 +27,8 @@ try:
       p.locator('#friendName input').fill(name)
       if not i:
         p.get_by_role('button',name='CREA SALA').click()
-        p.get_by_text('Condividi questo codice con gli amici.').wait_for()
-        code=p.locator('.section-kicker strong').inner_text().split()[-1]
+        p.get_by_text('CODICE SALA').wait_for()
+        code=p.locator('.room-code strong').inner_text()
         link=p.get_by_role('link',name='Invita su WhatsApp').get_attribute('href')
         message=parse_qs(urlparse(link).query)['text'][0]
         assert code in message
@@ -36,7 +36,13 @@ try:
       else:
         assert p.locator('#roomCode input').input_value()==code
         p.get_by_role('button',name='ENTRA NELLA SALA').click()
-    pages[0].get_by_text('2 CPU difficili',exact=False).wait_for()
+    pages[0].get_by_text('2 / 8 persone').wait_for()
+    pages[0].get_by_role('button',name='Rimuovi una CPU').click()
+    pages[0].get_by_text('3 / 4 giocatori minimi').wait_for()
+    assert pages[0].locator('ion-button.start-button').evaluate('(element) => element.disabled')
+    pages[0].get_by_role('button',name='Aggiungi una CPU').click()
+    pages[0].get_by_text('4 / 4 giocatori minimi').wait_for()
+    pages[0].screenshot(path='/private/tmp/las-lobby.png',full_page=True)
     pages[0].get_by_role('button',name='INIZIA PARTITA').click()
     for p in pages:
       p.wait_for_url('**/table/**');p.locator('[data-seat=human]').wait_for();

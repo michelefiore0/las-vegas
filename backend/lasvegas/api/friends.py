@@ -19,11 +19,16 @@ _lock = RLock()
 _rooms: dict[str, 'Room'] = {}
 TTL = 2 * 60 * 60
 MAX_ROOMS = 200
+PRESENCE_TTL = 45
 
 
 class Join(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=24)
+
+class RoomSettings(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    cpu_count: int = Field(strict=True, ge=0, le=6)
 
 
 @dataclass
@@ -35,12 +40,26 @@ class Room:
     game: Game | None = None
     ids: dict[str, str] = field(default_factory=dict)
     cpus: dict[str, CpuAgent] = field(default_factory=dict)
+    cpu_count: int = 0
+    cpu_customized: bool = False
+    seen: dict[str, float] = field(default_factory=dict)
     revision: int = 0
 
 
 def clean() -> None:
     now = time.monotonic()
     for code, room in list(_rooms.items()):
+        if room.game is None:
+            for token, seen_at in list(room.seen.items()):
+                if now - seen_at > PRESENCE_TTL:
+                    room.players.pop(token, None)
+                    del room.seen[token]
+            if not room.players:
+                del _rooms[code]
+                continue
+            if room.host not in room.players:
+                room.host = next(iter(room.players))
+            adjust_cpus(room)
         if now - room.touched > TTL:
             del _rooms[code]
 
@@ -51,12 +70,19 @@ def get_room(code: str, token: str | None) -> Room:
     if room is None or token not in room.players:
         raise HTTPException(404, 'Sala non trovata o accesso scaduto.')
     room.touched = time.monotonic()
+    room.seen[token] = room.touched
     return room
 
 
 def view(room: Room, token: str) -> dict:
     return {'code': room.code, 'host': token == room.host,
-            'players': [{'name': name, 'host': pid == room.host} for pid, name in room.players.items()], 'started': room.game is not None, 'revision': room.revision}
+            'players': [{'name': name, 'host': pid == room.host} for pid, name in room.players.items()], 'cpu_count': room.cpu_count, 'started': room.game is not None, 'revision': room.revision}
+
+
+def adjust_cpus(room: Room) -> None:
+    if not room.cpu_customized:
+        room.cpu_count = max(0, 4 - len(room.players))
+    room.cpu_count = min(room.cpu_count, 8 - len(room.players))
 
 
 @router.post('/rooms', status_code=201)
@@ -71,6 +97,8 @@ def create(body: Join):
                 break
         token = secrets.token_urlsafe(32)
         room = Room(code, token, {token: body.name})
+        room.seen[token] = room.touched
+        adjust_cpus(room)
         _rooms[code] = room
         return {'token': token, 'room': view(room, token)}
 
@@ -90,6 +118,8 @@ def join(code: str, body: Join):
             raise HTTPException(409, 'Nome già utilizzato nella sala.')
         token = secrets.token_urlsafe(32)
         room.players[token] = body.name
+        room.seen[token] = time.monotonic()
+        adjust_cpus(room)
         room.touched = time.monotonic()
         return {'token': token, 'room': view(room, token)}
 
@@ -110,6 +140,8 @@ def leave(code: str, authorization: str | None = Header(default=None)):
         if room.game is not None:
             raise HTTPException(409, 'La partita è iniziata. Rientra con lo stesso dispositivo.')
         del room.players[token]
+        room.seen.pop(token, None)
+        adjust_cpus(room)
         if not room.players:
             del _rooms[room.code]
         elif room.host == token:
@@ -126,6 +158,22 @@ class Move(BaseModel):
 
 def auth(header: str | None) -> str | None:
     return header[7:] if header and header.startswith('Bearer ') else None
+
+
+@router.post('/rooms/{code}/settings')
+def settings(code: str, body: RoomSettings, authorization: str | None = Header(default=None)):
+    token = auth(authorization)
+    with _lock:
+        room = get_room(code, token)
+        if token != room.host:
+            raise HTTPException(403, 'Solo l’organizzatore può scegliere le CPU.')
+        if room.game:
+            raise HTTPException(409, 'Partita già iniziata.')
+        if len(room.players) + body.cpu_count > 8:
+            raise HTTPException(409, 'Il tavolo può ospitare al massimo otto giocatori.')
+        room.cpu_count = body.cpu_count
+        room.cpu_customized = True
+        return view(room, token)
 
 
 def game_view(room: Room, token: str) -> dict:
@@ -162,12 +210,13 @@ def start(code: str, authorization: str | None = Header(default=None)):
         if token != room.host: raise HTTPException(403, 'Solo chi ha creato la sala può iniziare.')
         if room.game: raise HTTPException(409, 'Partita già iniziata.')
         if len(room.players) < 2: raise HTTPException(409, 'Servono almeno due persone.')
+        if len(room.players) + room.cpu_count < 4: raise HTTPException(409, 'Servono almeno quattro giocatori fra persone e CPU.')
         room.ids = {t: secrets.token_hex(16) for t in room.players}
         players = [Player(room.ids[t], name, is_human=True) for t,name in room.players.items()]
         used = {p.name.casefold() for p in players}
         names = [name for name in ('Nina', 'Enzo', 'Lina', 'Ciro', 'Ada', 'Elio', 'Rosa', 'Gino') if name.casefold() not in used]
         random.SystemRandom().shuffle(names)
-        for i in range(max(0, 4 - len(players))):
+        for i in range(room.cpu_count):
             pid = 'cpu-' + secrets.token_hex(12)
             players.append(Player(pid, names[i]))
             room.cpus[pid] = CpuAgent(pid, Difficulty.HARD, random.Random(secrets.randbits(64)), Style.BALANCED)

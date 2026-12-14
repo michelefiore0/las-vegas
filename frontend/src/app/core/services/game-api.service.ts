@@ -35,6 +35,7 @@ export class GameApiService {
    }),catchError(this.normalize));
  }
  roomState() {return this.http.get<any>(this.friends+'/'+this.online()!.code,{headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
+ setRoomCpus(cpu_count:number) {return this.http.post<any>(this.friends+'/'+this.online()!.code+'/settings',{cpu_count},{headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
  startOnline() {return this.http.post<GameStateDto>(this.friends+'/'+this.online()!.code+'/start',{}, {headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
  leaveRoom() {const s=this.online(); if (!s) return; this.http.delete(this.friends+'/'+s.code,{headers:this.onlineHeaders()}).subscribe({error:()=>{}}); this.online.set(null);sessionStorage.removeItem('lv-online');}
  readonly saved = signal<Save | null>(this.read());

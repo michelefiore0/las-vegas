@@ -30,6 +30,8 @@ export class HomeComponent {
   private roomTimer?: ReturnType<typeof setInterval>;
   readonly loading = signal(false);
   readonly error = signal('');
+  readonly cpuSaving = signal(false);
+  readonly copied = signal(false);
 
   constructor() {
     const invitation = new URL(location.href).searchParams.get('sala')?.toUpperCase();
@@ -46,6 +48,21 @@ export class HomeComponent {
     link.searchParams.set('sala', code);
     const message = 'Giochiamo a Las Vegas! Entra nella mia sala con il codice ' + code + ': ' + link.toString();
     return 'https://wa.me/?text=' + encodeURIComponent(message);
+  }
+  async copyCode(code:string):Promise<void> {
+    try {
+      await navigator.clipboard.writeText(code);
+      this.copied.set(true);
+      setTimeout(()=>this.copied.set(false),2500);
+    } catch { this.error.set('Non riesco a copiare il codice. Puoi selezionarlo e copiarlo.'); }
+  }
+  setCpus(value:number):void {
+    if(this.cpuSaving()) return;
+    this.error.set(''); this.cpuSaving.set(true);
+    this.api.setRoomCpus(value).subscribe({
+      next:room=>{this.room.set(room);this.cpuSaving.set(false);},
+      error:e=>{this.error.set(e.message);this.cpuSaving.set(false);this.pollRoom();}
+    });
   }
   private pollRoom():void {
     this.api.roomState().subscribe({
@@ -65,9 +82,12 @@ export class HomeComponent {
     });
   }
   startRoom():void {
+    if(this.loading() || this.cpuSaving()) return;
+    this.loading.set(true);
+    this.error.set('');
     this.api.startOnline().subscribe({
-      next: ()=>void this.router.navigate(['/table',this.api.online()!.code]),
-      error: e=>this.error.set(e.message)
+      next: ()=>void this.router.navigate(['/table',this.api.online()!.code]).finally(()=>this.loading.set(false)),
+      error: e=>{this.loading.set(false);this.error.set(e.message);this.pollRoom();}
     });
   }
   exitRoom():void {this.api.leaveRoom();this.room.set(null);this.error.set('');}

@@ -82,3 +82,39 @@ def test_fills_minimum_with_hard_cpus_and_plays_their_turns():
             assert hand.status_code == 200
             state = hand.json()
             assert state['result'] or state['betting_closed'] or state['current_player_id'] not in _rooms[code].cpus
+
+
+def test_host_controls_cpu_count_and_server_enforces_limits():
+    _rooms.clear()
+    with TestClient(app) as client:
+        host = client.post('/api/friends/rooms', json={'name':'Anna'}).json()
+        code = host['room']['code']
+        url = f'/api/friends/rooms/{code}'
+        hh = {'Authorization': 'Bearer ' + host['token']}
+        assert client.post(url+'/start',headers=hh).status_code == 409
+        guest = client.post(url+'/join',json={'name':'Bruno'}).json()
+        gh = {'Authorization': 'Bearer ' + guest['token']}
+        assert guest['room']['cpu_count'] == 2
+        assert client.post(url+'/settings',headers=gh,json={'cpu_count':3}).status_code == 403
+        assert client.post(url+'/settings',headers=hh,json={'cpu_count':0}).json()['cpu_count'] == 0
+        assert client.post(url+'/start',headers=hh).status_code == 409
+        assert client.post(url+'/settings',headers=hh,json={'cpu_count':7}).status_code == 422
+        assert client.post(url+'/settings',headers=hh,json={'cpu_count':3}).status_code == 200
+        assert client.get(url,headers=gh).json()['cpu_count'] == 3
+        response=client.post(url+'/start',headers=hh)
+        assert response.status_code == 200
+        assert len(response.json()['players']) == 5
+        assert len(_rooms[code].cpus) == 3
+
+
+def test_presence_expires_and_host_changes():
+    import time
+    _rooms.clear()
+    with TestClient(app) as client:
+        host=client.post('/api/friends/rooms',json={'name':'Anna'}).json()
+        code=host['room']['code']
+        guest=client.post(f'/api/friends/rooms/{code}/join',json={'name':'Bruno'}).json()
+        _rooms[code].seen[host['token']]=time.monotonic()-46
+        response=client.get(f'/api/friends/rooms/{code}',headers={'Authorization':'Bearer '+guest['token']})
+        assert response.status_code == 200
+        assert response.json()['host'] and len(response.json()['players']) == 1

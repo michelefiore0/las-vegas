@@ -13,29 +13,41 @@
     </section>
 
     <section class="setup-card" aria-labelledby="setup-title">
-      <div class="difficulty">
+      <div class="difficulty mode-tabs">
         <button type="button" [class.selected]="mode === 'solo'" (click)="mode = 'solo'"><strong>Contro CPU</strong></button>
         <button type="button" [class.selected]="mode === 'friends'" (click)="mode = 'friends'"><strong>Con amici</strong></button>
       </div>
       @if (mode === 'friends') {
         @if (room(); as lobby) {
-          <div class="section-kicker"><span>♠</span><div><strong>Sala {{ lobby.code }}</strong><small>Condividi questo codice con gli amici.</small></div></div>
-          <a class="invite-whatsapp" [href]="whatsappLink(lobby.code)" target="_blank" rel="noopener noreferrer">Invita su WhatsApp ↗</a>
-          @for (player of lobby.players; track player.name) {
-            <p>{{ player.name }} {{ player.host ? '· Organizzatore' : '' }}</p>
-          }
-          <p>{{ lobby.players.length }} {{ lobby.players.length === 1 ? 'persona collegata' : 'persone collegate' }} · massimo 8</p>
-          @if (lobby.players.length < 2) {
-            <p>Attendi almeno un amico per iniziare.</p>
-          } @else if (lobby.players.length < 4) {
-            <p>Al via aggiungeremo {{ 4 - lobby.players.length }} {{ 4 - lobby.players.length === 1 ? 'CPU difficile' : 'CPU difficili' }} per arrivare a 4 giocatori.</p>
-          } @else {
-            <p>Il tavolo è completo con i giocatori collegati. Non aggiungeremo CPU.</p>
-          }
+          <div class="lobby-heading"><div><span class="lobby-eyebrow">SALA D’ATTESA</span><h2>Il tuo tavolo</h2></div><span class="live-badge"><i></i> LIVE</span></div>
+          <div class="room-code"><div><small>CODICE SALA</small><strong>{{ lobby.code }}</strong></div><button type="button" (click)="copyCode(lobby.code)">{{ copied() ? 'Copiato ✓' : 'Copia' }}</button></div>
+          <a class="invite-whatsapp" [href]="whatsappLink(lobby.code)" target="_blank" rel="noopener noreferrer">Invita su WhatsApp <span>↗</span></a>
+          <div class="lobby-section"><div class="lobby-section-title"><strong>Giocatori</strong><span>{{ lobby.players.length }} / 8 persone</span></div>
+            <div class="player-list">
+              @for (player of lobby.players; track player.name) {
+                <div class="lobby-player"><span class="player-avatar">{{ player.name.slice(0, 1).toUpperCase() }}</span><span>{{ player.name }} @if (player.host) { <small>Organizzatore</small> }</span><i aria-label="Collegato"></i></div>
+              }
+            </div>
+            <small class="presence-note">Aggiornamento automatico · chi si disconnette scompare dopo circa 45 secondi</small>
+          </div>
+          <div class="cpu-card"><div><strong>Giocatori CPU</strong><small>Difficoltà difficile</small></div>
+            @if (lobby.host) {
+              <div class="cpu-control" aria-label="Numero giocatori CPU">
+                <button type="button" aria-label="Rimuovi una CPU" (click)="setCpus(lobby.cpu_count - 1)" [disabled]="cpuSaving() || lobby.cpu_count <= 0">−</button>
+                <output aria-live="polite">{{ lobby.cpu_count }}</output>
+                <button type="button" aria-label="Aggiungi una CPU" (click)="setCpus(lobby.cpu_count + 1)" [disabled]="cpuSaving() || lobby.players.length + lobby.cpu_count >= 8">+</button>
+              </div>
+            } @else { <span class="cpu-total">{{ lobby.cpu_count }}</span> }
+          </div>
+          <div class="ready-note" role="status"><strong>{{ lobby.players.length + lobby.cpu_count }} / 4 giocatori minimi</strong>
+            @if (lobby.players.length < 2) { <small>Serve almeno un altro amico.</small> }
+            @else if (lobby.players.length + lobby.cpu_count < 4) { <small>Aggiungi CPU o invita altri amici.</small> }
+            @else { <small>Il tavolo è pronto per iniziare.</small> }
+          </div>
           @if (lobby.host) {
-            <ion-button expand="block" class="start-button" (click)="startRoom()" [disabled]="lobby.players.length < 2">INIZIA PARTITA</ion-button>
-          } @else { <p>In attesa che l’organizzatore inizi.</p> }
-          <button type="button" (click)="exitRoom()">Esci dalla sala</button>
+            <ion-button expand="block" class="start-button" (click)="startRoom()" [disabled]="loading() || cpuSaving() || lobby.players.length < 2 || lobby.players.length + lobby.cpu_count < 4">INIZIA PARTITA</ion-button>
+          } @else { <p class="waiting-note">In attesa che l’organizzatore inizi.</p> }
+          <button type="button" class="leave-room" (click)="exitRoom()">Esci dalla sala</button>
         } @else {
           @if (api.online()) { <button type="button" (click)="exitRoom()">Abbandona sessione</button> }
           <div class="section-kicker"><span>♠</span><div><strong>Gioca con amici</strong><small>Crea una sala o inserisci il codice ricevuto.</small></div></div>
