@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from collections import Counter
 import random
@@ -25,6 +25,27 @@ PROFILES={
     Difficulty.HARD:CpuProfile(250,.48,.70,.11,bet_strength=1.25,raise_strength=1.3,call_margin=.015,max_raises=3),
 }
 
+class Style(str, Enum):
+    BALANCED = 'equilibrato'
+    CAUTIOUS = 'prudente'
+    BOLD = 'aggressivo'
+    TRICKY = 'bluffatore'
+
+
+def profile_for(difficulty: Difficulty, style: Style) -> CpuProfile:
+    base = PROFILES[difficulty]
+    if style == Style.CAUTIOUS:
+        return replace(base, aggression=base.aggression * .7, bluff=base.bluff * .3,
+                       bet_strength=base.bet_strength + .12, raise_strength=base.raise_strength + .15,
+                       call_margin=base.call_margin * .5)
+    if style == Style.BOLD:
+        return replace(base, aggression=min(.9, base.aggression * 1.3),
+                       bet_strength=base.bet_strength - .1, raise_strength=base.raise_strength - .1)
+    if style == Style.TRICKY:
+        return replace(base, bluff=base.bluff * 1.8)
+    return base
+
+
 @dataclass(frozen=True)
 class GameObservation:
     player_id:str
@@ -48,25 +69,37 @@ class MonteCarloEvaluator:
     def estimate(self,obs:GameObservation,samples:int)->EquityEstimate:
         opponents=[p for p in obs.public_players if p.id!=obs.player_id and not p.folded and not p.eliminated]
         known=set(obs.own_hand)|set(obs.board)|{c for _,c in obs.played_cards}
-        unseen=[Card(s,r) for s in Suit for r in range(1,11) if Card(s,r) not in known]
-        played=Counter(pid for pid,_ in obs.played_cards)
-        share=vegas=highs=lows=valid=0
+        # Ogni carta con un valore già sul tavolo è stata abbinata o
+        # verrà scartata dal mazzo. Non può essere in una mano residua.
+        exposed = {card.rank for card in obs.board}
+        unseen = [card.rank for card in (Card(s, r) for s in Suit for r in range(1, 11))
+                  if card not in known and card.rank not in exposed]
+        played = Counter(pid for pid, _ in obs.played_cards)
+        counts = {op.id: 3 - played[op.id] for op in opponents}
+        own = [card.rank for card in obs.own_hand]
+        stages = {0: (2, 1, 1), 2: (1, 1), 3: (1,), 4: ()}[len(obs.board)]
+        share = vegas = highs = lows = valid = 0
         for _ in range(samples):
-            pool=unseen.copy(); self.rng.shuffle(pool)
-            hands={obs.player_id:list(obs.own_hand)}
-            for op in opponents:
-                n=max(0,3-played[op.id]); hands[op.id]=[pool.pop() for _ in range(n)]
-            board=list(obs.board); ranks={c.rank for c in board}
-            while len(board)<4 and pool:
-                c=pool.pop()
-                if c.rank in ranks: continue
-                board.append(c); ranks.add(c.rank)
-                for h in hands.values(): h[:]=[x for x in h if x.rank!=c.rank]
-            winners=[pid for pid,h in hands.items() if not h]
+            pool = unseen.copy()
+            self.rng.shuffle(pool)
+            hands = {obs.player_id: own}
+            for pid, count in counts.items():
+                hands[pid] = [pool.pop() for _ in range(count)]
+            winners = []
+            revealed = set()
+            for count in stages:
+                target = len(revealed) + count
+                while len(revealed) < target:
+                    revealed.add(pool.pop())
+                # Si risolve la prima coppia insieme e poi una carta alla volta.
+                winners = [pid for pid, hand in hands.items() if revealed.issuperset(hand)]
+                if winners:
+                    break
             if winners:
                 if obs.player_id in winners: share+=1/len(winners); vegas+=1
             else:
-                totals={pid:sum(c.rank for c in h) for pid,h in hands.items()}
+                totals = {pid: sum(rank for rank in hand if rank not in revealed)
+                          for pid, hand in hands.items()}
                 mx=max(totals.values()); mn=min(totals.values())
                 top=[p for p,v in totals.items() if v==mx]; low=[p for p,v in totals.items() if v==mn]
                 if obs.player_id in top: share+=.5/len(top); highs+=1
@@ -80,19 +113,38 @@ class CpuAgent:
     player_id:str
     difficulty:Difficulty=Difficulty.MEDIUM
     rng:random.Random|None=None
-    def __post_init__(self): self.rng=self.rng or random.Random(); self.evaluator=MonteCarloEvaluator(self.rng)
+    style: Style = Style.BALANCED
+
+    def __post_init__(self):
+        self.rng = self.rng or random.Random()
+        self.evaluator = MonteCarloEvaluator(self.rng)
+
     def evaluate(self,obs): return self.evaluator.estimate(obs,PROFILES[self.difficulty].rollouts)
     def choose_action(self,obs:GameObservation,betting:BettingView)->BettingAction:
         if obs.player_id!=self.player_id or betting.player_id!=self.player_id: raise ValueError('Osservazione non appartenente alla CPU')
-        profile=PROFILES[self.difficulty]; eq=self.evaluate(obs)
+        profile = profile_for(self.difficulty, self.style)
         legal=betting.legal
         owed=betting.current_bet_cents-betting.own_contribution_cents
         stage=len(obs.board)
         # La quota attesa media vale 1/N con N giocatori in mano: le soglie assolute
         # precedenti (es. 64%) non si raggiungevano quasi mai e le CPU non puntavano.
         live=sum(1 for p in obs.public_players if not p.folded and not p.eliminated)
-        strength=eq.expected_share*max(2,live)
-        can_aggress=betting.raises_count<profile.max_raises
+        heads_up = live == 2
+        if heads_up and stage == 4:
+            # Una metà a testa, anche a parità di punti. Evita rilanci inutili.
+            if owed == 0:
+                return BettingAction(self.player_id, ActionType.CHECK)
+            return BettingAction(self.player_id, ActionType.CALL if legal['can_call'] else ActionType.FOLD)
+
+        eq = self.evaluate(obs)
+        strength = eq.expected_share * live
+        can_aggress = betting.raises_count < profile.max_raises
+        if heads_up:
+            # Un aumento ha valore solo se possiamo ancora chiudere Las Vegas.
+            needed = len({card.rank for card in obs.own_hand})
+            can_aggress = (can_aggress and needed <= 4 - stage
+                           and eq.las_vegas_probability > 0 and eq.expected_share >= .60)
+        can_bluff = can_aggress and not heads_up and live <= 4
 
         if owed==0:
             if legal.get('can_bet') and can_aggress and strength>=profile.bet_strength:
@@ -100,7 +152,7 @@ class CpuAgent:
                 if self.rng.random()<min(.95,profile.aggression+(strength-profile.bet_strength)*.5):
                     return self._aggress(ActionType.BET,betting,strength,profile)
             # Bluff: più credibile con il board avanzato e una mano non disperata.
-            if legal.get('can_bet') and can_aggress and stage>=1 and strength>=.55:
+            if legal.get('can_bet') and can_bluff and stage>=1 and strength>=.55:
                 if self.rng.random()<profile.bluff*(1+.3*stage):
                     return self._aggress(ActionType.BET,betting,1.2,profile)
             return BettingAction(self.player_id,ActionType.CHECK)
@@ -114,7 +166,7 @@ class CpuAgent:
             return BettingAction(self.player_id,ActionType.CALL)
 
         # Bluff-raise contro una puntata: raro, solo con board avanzato ed equity non nulla.
-        if legal.get('can_raise') and can_aggress and stage>=2 and strength>=.7:
+        if legal.get('can_raise') and can_bluff and stage>=2 and strength>=.7:
             if self.rng.random()<profile.bluff*(1+.2*stage):
                 return self._aggress(ActionType.RAISE,betting,1.3,profile)
         return BettingAction(self.player_id,ActionType.FOLD)

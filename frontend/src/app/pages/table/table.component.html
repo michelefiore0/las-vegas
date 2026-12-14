@@ -134,7 +134,9 @@
           <input type="checkbox" [checked]="cardSettings.numbers()" (change)="cardSettings.toggleNumbers()">
         </label>
         @for (player of state()?.players || []; track player.id) {
-          <div class="info-player"><div><strong>{{ player.name }}</strong><small>{{ player.hands_won }} mani · {{ player.las_vegas }} Las Vegas · vinti {{ money(player.total_winnings_cents) }} · {{ player.cards_count }} carte · {{ player.eliminated ? 'Eliminato' : player.folded ? 'Ha lasciato' : 'In gioco' }}</small></div><strong>{{ money(player.chips_cents) }}</strong></div>
+          <div class="info-player"><div><strong>{{ player.name }}</strong>
+            @if (player.cpu_style) { <small>Stile {{ player.cpu_style }}</small> }
+            <small>{{ player.hands_won }} mani · {{ player.las_vegas }} Las Vegas · vinti {{ money(player.total_winnings_cents) }} · {{ player.cards_count }} carte · {{ player.eliminated ? 'Eliminato' : player.folded ? 'Ha lasciato' : 'In gioco' }}</small></div><strong>{{ money(player.chips_cents) }}</strong></div>
         }
       </div>
     </ng-template>

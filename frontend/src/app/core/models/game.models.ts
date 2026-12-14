@@ -3,7 +3,7 @@ export type PlayerAction = 'check' | 'fold' | 'call' | 'bet' | 'raise';
 export type Suit = 'coppe' | 'denari' | 'spade' | 'bastoni';
 export interface CreateGameRequest { human_name:string; cpu_count:number; difficulty:CpuDifficulty; seed?:number; }
 export interface CardDto { suit:Suit; rank:number; name:string; }
-export interface PlayerStateDto { id:string; name:string; chips_cents:number; folded:boolean; eliminated:boolean; hands_won:number; las_vegas:number; total_winnings_cents:number; cards_count:number; hand?:CardDto[]; }
+export interface PlayerStateDto { id:string; cpu_style?:string; name:string; chips_cents:number; folded:boolean; eliminated:boolean; hands_won:number; las_vegas:number; total_winnings_cents:number; cards_count:number; hand?:CardDto[]; }
 export interface LegalActionsDto {
   can_check:boolean; can_call:boolean; can_fold:boolean; can_bet:boolean; can_raise:boolean;
   call_amount_cents:number; current_bet_cents:number; own_contribution_cents:number;

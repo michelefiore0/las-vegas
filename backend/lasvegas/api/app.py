@@ -3,16 +3,17 @@ from threading import RLock
 from uuid import uuid4
 from typing import Any, Literal
 import os
+import random
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from ..ai.strategy import CpuAgent, Difficulty
+from ..ai.strategy import CpuAgent, Difficulty, Style
 from ..application.game import Game, GameConfig
 from ..domain.betting import ActionType, BettingAction
 from ..domain.events import HandEvent
 from ..domain.player import Player
 
-app = FastAPI(title="Las Vegas API", version="0.5.0")
+app = FastAPI(title="Las Vegas API", version="0.6.0")
 allowed_origins = [origin.strip() for origin in os.getenv("LV_ALLOWED_ORIGINS", "http://localhost:4200,http://127.0.0.1:4200,http://localhost:5173").split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["*"])
 _sessions_lock = RLock()
@@ -32,9 +33,20 @@ class ActionRequest(BaseModel):
 class Session:
     def __init__(self, request: CreateRequest):
         players = [Player("human", request.human_name, is_human=True)]
-        players.extend(Player(f"cpu-{i}", f"CPU {i}") for i in range(1, request.cpu_count + 1))
+        # Un flusso casuale per CPU, indipendente dalla distribuzione del mazzo.
+        rng = random.Random(request.seed)
+        names = [name for name in ('Nina', 'Enzo', 'Lina', 'Ciro', 'Ada', 'Elio', 'Rosa', 'Gino')
+                 if name.casefold() != request.human_name.strip().casefold()]
+        rng.shuffle(names)
+        styles = [Style.CAUTIOUS, Style.BOLD, Style.TRICKY]
+        rng.shuffle(styles)
+        styles.extend([Style.BALANCED, *styles])
+        self.cpus = {}
+        for i in range(request.cpu_count):
+            pid = f'cpu-{i + 1}'
+            players.append(Player(pid, names[i]))
+            self.cpus[pid] = CpuAgent(pid, request.difficulty, random.Random(rng.getrandbits(64)), styles[i])
         self.game = Game(players, GameConfig(), seed=request.seed)
-        self.cpus = {p.id: CpuAgent(p.id, request.difficulty) for p in players if not p.is_human}
         self.lock = RLock()
 
 def get_session(game_id: str) -> Session:
@@ -78,6 +90,8 @@ def serialize_state(session: Session) -> dict[str, Any]:
     for p in game.players:
         item={"id":p.id,"name":p.name,"chips_cents":p.chips_cents,"folded":p.folded,"eliminated":p.eliminated,"hands_won":p.stats.hands_won,"las_vegas":p.stats.las_vegas_count,"total_winnings_cents":p.stats.total_winnings_cents,"cards_count":len(p.hand)}
         if p.id=="human" and not p.folded and not p.eliminated: item["hand"]=[serialize_card(c) for c in p.hand]
+        if p.id in session.cpus:
+            item["cpu_style"] = session.cpus[p.id].style.value
         players.append(item)
     result=serialize_result(hand)
     betting=game.betting_round; current=betting.current_player_id if betting else None; betting_data=None
