@@ -326,3 +326,5 @@ ion-modal ion-header,ion-modal ion-toolbar { --background:var(--lv-panel); --col
 .activity .sound { width:44px; display:grid; place-items:center; }
 .activity .sound[aria-pressed="false"] { color:#c6d2c8; }
 @media(max-width:390px) { .activity .table-footer { gap:2px; } }
+
+.save-note { background:var(--lv-accent-soft); color:var(--lv-text); padding:12px; font-size:14px; text-align:center; }

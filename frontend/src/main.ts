@@ -1,3 +1,4 @@
+import { isDevMode } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
@@ -13,4 +14,8 @@ bootstrapApplication(AppComponent, {
     provideIonicAngular(),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy }
   ]
+}).then(() => {
+  if (!isDevMode() && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(console.warn);
+  }
 }).catch((error) => console.error(error));

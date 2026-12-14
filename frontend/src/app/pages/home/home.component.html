@@ -13,7 +13,13 @@
     </section>
 
     <section class="setup-card" aria-labelledby="setup-title">
-      <div class="section-kicker" id="setup-title"><span>01</span><div><strong>Prepara la partita</strong><small>Un tavolo, una sola occasione.</small></div></div>
+      @if (saved(); as game) {
+        <ion-button expand="block" class="resume" [disabled]="loading()" [routerLink]="['/table', game.id]">
+          <span>Riprendi partita<small>{{ game.setup.human_name }} · Mano {{ game.state.hand_number || 1 }}</small></span>
+          <span aria-hidden="true">→</span>
+        </ion-button>
+      }
+      <div class="section-kicker" id="setup-title"><span>01</span><div><strong>{{ saved() ? 'Nuova partita' : 'Prepara la partita' }}</strong><small>Salvataggio automatico su questo dispositivo.</small></div></div>
       <label class="field-label" for="playerName">IL TUO NOME</label>
       <ion-item class="field" lines="none"><ion-input id="playerName" [(ngModel)]="name" maxlength="24" placeholder="Come ti chiami?" autocomplete="nickname"></ion-input></ion-item>
 
@@ -32,6 +38,17 @@
       </ion-button>
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     </section>
+    @if (!standalone) {
+      <details class="install">
+        <summary>Installa Las Vegas</summary>
+        @if (iphone) {
+          <p>Apri il gioco in Safari, tocca Condividi e scegli “Aggiungi alla schermata Home”. Se compare “Apri come app web”, attivalo e tocca “Aggiungi”.</p>
+        } @else {
+          <p>Nel menu del browser scegli “Installa app” o “Aggiungi alla schermata Home”, se disponibile.</p>
+        }
+        <p>Per giocare serve Internet. Inizia la partita dall’app installata per ritrovare lì il salvataggio.</p>
+      </details>
+    }
     <div class="footnote">NESSUN DENARO REALE <span>·</span> SOLO STRATEGIA E FORTUNA</div>
   </main>
 </ion-content>

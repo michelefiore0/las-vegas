@@ -6,7 +6,12 @@
       <div class="topbar-actions"><lv-theme-toggle /><button class="quiet-button help-button" type="button" aria-label="Apri la guida al tavolo" title="Guida al tavolo" (click)="guideOpen.set(true)"><span aria-hidden="true">?</span></button><button class="quiet-button info-button" type="button" aria-label="Apri informazioni e statistiche" (click)="infoOpen.set(true)"><span aria-hidden="true">ⓘ</span><b>INFO</b></button></div>
     </header>
 
-    @if (loading()) {
+    @if (api.recovering()) {
+      <p class="save-note" role="status">Ripristino della partita in corso… Le partite lunghe possono richiedere qualche minuto.</p>
+    } @else if (api.temporary()) {
+      <p class="save-note" role="alert">Salvataggio temporaneo. Chiudendo la pagina potresti perdere la partita.</p>
+    }
+    @if (loading() && !api.recovering()) {
       <div class="state-message"><ion-spinner name="crescent"></ion-spinner><span>Preparazione del tavolo…</span></div>
     }
     @if (error() && !state()) {

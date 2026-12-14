@@ -16,6 +16,9 @@ import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme
 export class HomeComponent {
   private readonly api = inject(GameApiService);
   private readonly router = inject(Router);
+  readonly saved = this.api.saved;
+  readonly standalone = matchMedia('(display-mode: standalone)').matches;
+  readonly iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
   name = '';
   cpuCount = 3;
   difficulty: CpuDifficulty = 'medium';
@@ -24,12 +27,15 @@ export class HomeComponent {
 
   create(): void {
     if (this.loading()) return;
+    if (this.saved() && !confirm('Iniziare una nuova partita e sostituire il salvataggio su questo dispositivo?')) return;
     this.loading.set(true);
     this.error.set('');
     this.api.createGame({ human_name: this.name.trim() || 'Tu', cpu_count: this.cpuCount, difficulty: this.difficulty }).subscribe({
-      next: response => { void this.router.navigate(['/table', response.game_id]); },
+      next: response => {
+        void this.router.navigate(['/table', response.game_id]).finally(() => this.loading.set(false));
+      },
       error: error => {
-        this.error.set(error?.error?.detail || 'Backend non raggiungibile. Avvia il server Python e riprova.');
+        this.error.set(error.message || 'Connessione non disponibile.');
         this.loading.set(false);
       }
     });

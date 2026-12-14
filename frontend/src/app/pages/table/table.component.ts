@@ -27,7 +27,7 @@ const QUICK_RAISES = [20, 50, 100, 200];
   styleUrl: './table.component.scss'
 })
 export class TableComponent {
-  private readonly api = inject(GameApiService);
+  readonly api = inject(GameApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly gameId = this.route.snapshot.paramMap.get('gameId') ?? '';
@@ -323,7 +323,11 @@ export class TableComponent {
     this.resultOpen.set(false);
   }
   reopenResult(): void { this.resultOpen.set(true); }
-  leave(): void { void this.router.navigate(['/']); }
+  leave(): void {
+    this.clearAuto();
+    this.replay.destroy();
+    void this.router.navigate(['/'], { replaceUrl: true });
+  }
 
   // ---------- Testi della cronaca ----------
   private name(id: string | null): string {
