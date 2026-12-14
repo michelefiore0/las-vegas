@@ -107,7 +107,7 @@ def test_host_controls_cpu_count_and_server_enforces_limits():
         assert len(_rooms[code].cpus) == 3
 
 
-def test_presence_expires_and_host_changes():
+def test_presence_marks_offline_without_removing_host():
     import time
     _rooms.clear()
     with TestClient(app) as client:
@@ -117,4 +117,8 @@ def test_presence_expires_and_host_changes():
         _rooms[code].seen[host['token']]=time.monotonic()-46
         response=client.get(f'/api/friends/rooms/{code}',headers={'Authorization':'Bearer '+guest['token']})
         assert response.status_code == 200
-        assert response.json()['host'] and len(response.json()['players']) == 1
+        assert not response.json()['host'] and len(response.json()['players']) == 2
+        assert response.json()['players'][0]['online'] is False
+        assert response.json()['players'][1]['online'] is True
+        returned = client.get(f'/api/friends/rooms/{code}',headers={'Authorization':'Bearer '+host['token']})
+        assert returned.status_code == 200 and returned.json()['host']

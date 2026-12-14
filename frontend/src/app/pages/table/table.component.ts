@@ -38,6 +38,7 @@ export class TableComponent {
   private readonly gameId = this.route.snapshot.paramMap.get('gameId') ?? '';
   private autoTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private polling = false;
   readonly onlineGame = this.api.online()?.code === this.gameId;
 
   readonly state = signal<GameStateDto | null>(null);
@@ -98,7 +99,7 @@ export class TableComponent {
       }
     });
   }
-  readonly locked = computed(() => this.busy() || this.replay.running());
+  readonly locked = computed(() => this.busy() || this.replay.running() || (this.onlineGame && !!this.error()));
 
   // ---------- Stato visualizzato (finale, oppure fotografia dell'evento in riproduzione) ----------
   readonly snapshot = computed(() => {
@@ -210,13 +211,25 @@ export class TableComponent {
   }
 
   private pollOnline():void {
-    if(this.busy() || this.loading()) return;
+    if(this.busy() || this.loading() || this.polling) return;
+    this.polling = true;
     this.api.getGame(this.gameId).subscribe({
       next:state=>{
-        if(state.revision !== this.state()?.revision) {this.error.set('');this.apply(state);}
+        this.polling = false;
+        this.error.set('');
+        if((state.revision ?? 0) > (this.state()?.revision ?? -1)) this.apply(state);
         if(state.hand_number === 0 && !this.busy()) this.beginFirstHand();
       },
-      error:error=>this.error.set(error.message || 'Connessione non disponibile.')
+      error:error=>{
+        this.polling = false;
+        if(error.message?.startsWith('La sala non è più disponibile')) {
+          if(this.pollTimer) clearInterval(this.pollTimer);
+          this.clearAuto();
+          this.replay.destroy();
+          this.state.set(null);
+        }
+        this.error.set(error.message || 'Connessione non disponibile.');
+      }
     });
   }
 
@@ -229,6 +242,7 @@ export class TableComponent {
   }
 
   private apply(state: GameStateDto, animate = true): void {
+    if(this.onlineGame && (state.revision ?? 0) < (this.state()?.revision ?? 0)) return;
     if (this.state()?.hand_number !== state.hand_number) this.historyOpen.set(false);
     this.clearAuto();
     if (!state.result) this.resultOpen.set(false);
@@ -349,6 +363,7 @@ export class TableComponent {
   leave(): void {
     this.clearAuto();
     this.replay.destroy();
+    if(this.onlineGame && this.error().startsWith('La sala non è più disponibile')) this.api.leaveRoom();
     void this.router.navigate(['/'], { replaceUrl: true });
   }
 

@@ -25,10 +25,10 @@
           <div class="lobby-section"><div class="lobby-section-title"><strong>Giocatori</strong><span>{{ lobby.players.length }} / 8 persone</span></div>
             <div class="player-list">
               @for (player of lobby.players; track player.name) {
-                <div class="lobby-player"><span class="player-avatar">{{ player.name.slice(0, 1).toUpperCase() }}</span><span>{{ player.name }} @if (player.host) { <small>Organizzatore</small> }</span><i aria-label="Collegato"></i></div>
+                <div class="lobby-player"><span class="player-avatar">{{ player.name.slice(0, 1).toUpperCase() }}</span><span>{{ player.name }} <small>{{ player.host ? 'Organizzatore · ' : '' }}{{ player.online ? 'Online' : 'Non raggiungibile' }}</small></span><i [class.offline]="!player.online" [attr.aria-label]="player.online ? 'Online' : 'Non raggiungibile'"></i></div>
               }
             </div>
-            <small class="presence-note">Aggiornamento automatico · chi si disconnette scompare dopo circa 45 secondi</small>
+            <small class="presence-note">Aggiornamento automatico · il posto resta riservato se perdi la connessione</small>
           </div>
           <div class="cpu-card"><div><strong>Giocatori CPU</strong><small>Difficoltà difficile</small></div>
             @if (lobby.host) {

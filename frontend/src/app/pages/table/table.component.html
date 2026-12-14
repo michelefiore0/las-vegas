@@ -121,6 +121,7 @@
             <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="nextStage()">{{ busy() ? 'SCOPRO LE CARTE…' : 'SCOPRI LE PROSSIME CARTE' }} <span>→</span></ion-button>
           }
           @if (error() && state()) { <p class="inline-error" role="alert">{{ error() }}</p> }
+          @if (api.syncNotice()) { <p class="save-note" role="status">{{ api.syncNotice() }} <button type="button" (click)="api.syncNotice.set('')">Chiudi</button></p> }
         </section>
       </main>
     }

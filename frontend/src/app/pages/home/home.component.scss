@@ -74,6 +74,7 @@ h1 em { color:var(--lv-accent); font-style:normal; }
 .lobby-eyebrow, .room-code small { color:var(--lv-muted); font-size:10px; font-weight:850; letter-spacing:.12em; }
 .live-badge { display:flex; align-items:center; gap:6px; padding:7px 9px; border-radius:20px; background:var(--lv-accent-soft); color:var(--lv-accent-strong); font-size:10px; font-weight:900; }
 .live-badge i, .lobby-player i { width:7px; height:7px; border-radius:50%; background:#4d9b6b; }
+.lobby-player i.offline { background:var(--lv-muted); opacity:.5; }
 .room-code { padding:15px; border:1px solid var(--lv-border); border-radius:15px; background:var(--lv-surface); }
 .room-code div { display:grid; gap:4px; min-width:0; }
 .room-code strong { font-size:clamp(20px,6vw,27px); letter-spacing:.1em; user-select:all; }

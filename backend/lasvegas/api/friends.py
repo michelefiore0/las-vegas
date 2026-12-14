@@ -49,17 +49,6 @@ class Room:
 def clean() -> None:
     now = time.monotonic()
     for code, room in list(_rooms.items()):
-        if room.game is None:
-            for token, seen_at in list(room.seen.items()):
-                if now - seen_at > PRESENCE_TTL:
-                    room.players.pop(token, None)
-                    del room.seen[token]
-            if not room.players:
-                del _rooms[code]
-                continue
-            if room.host not in room.players:
-                room.host = next(iter(room.players))
-            adjust_cpus(room)
         if now - room.touched > TTL:
             del _rooms[code]
 
@@ -76,7 +65,7 @@ def get_room(code: str, token: str | None) -> Room:
 
 def view(room: Room, token: str) -> dict:
     return {'code': room.code, 'host': token == room.host,
-            'players': [{'name': name, 'host': pid == room.host} for pid, name in room.players.items()], 'cpu_count': room.cpu_count, 'started': room.game is not None, 'revision': room.revision}
+            'players': [{'name': name, 'host': pid == room.host, 'online': time.monotonic() - room.seen.get(pid, 0) <= PRESENCE_TTL} for pid, name in room.players.items()], 'cpu_count': room.cpu_count, 'started': room.game is not None, 'revision': room.revision}
 
 
 def adjust_cpus(room: Room) -> None:

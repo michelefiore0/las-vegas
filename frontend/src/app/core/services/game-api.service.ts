@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, defer, firstValueFrom, retry, throwError, timer, tap } from 'rxjs';
+import { Observable, catchError, defer, firstValueFrom, retry, throwError, timer, tap, switchMap } from 'rxjs';
 import { CreateGameRequest,CreateGameResponse,GameStateDto,PlayerActionRequest,PlayerStateDto } from '../models/game.models';
 type Move = 'hands' | 'next-stage' | PlayerActionRequest;
 interface Save {
@@ -22,6 +22,7 @@ export class GameApiService {
  private readonly friends = this.baseUrl + '/api/friends/rooms';
  readonly online = signal<{code:string;token:string}|null>(this.readOnline());
  private revision = 0;
+ readonly syncNotice = signal('');
  private readOnline(): {code:string;token:string}|null {
    try { const x=JSON.parse(sessionStorage.getItem('lv-online') ?? 'null'); return x?.code && x?.token ? x : null; }
    catch { return null; }
@@ -116,7 +117,18 @@ export class GameApiService {
    const request = !move ? this.http.get<GameStateDto>(url+'/game',{headers:this.onlineHeaders()}) :
      this.http.post<GameStateDto>(url+'/'+(typeof move==='string'?move:'action'),
        {revision:this.revision,...(typeof move==='string'?{}:move)}, {headers:this.onlineHeaders()});
-   return request.pipe(tap(state=>this.revision=state.revision ?? this.revision),catchError(this.normalize));
+   return request.pipe(
+     catchError((error:HttpErrorResponse)=>{
+       if (move && error.status===409 && error.error?.detail==='Stato cambiato. Aggiorna il tavolo.') {
+         if(typeof move !== 'string') this.syncNotice.set('Il tavolo è stato aggiornato. Controlla il turno prima di riprovare.');
+         return this.http.get<GameStateDto>(url+'/game',{headers:this.onlineHeaders()});
+       }
+       if(error.status===404) return throwError(()=>new Error('La sala non è più disponibile. Torna al menu e crea una nuova partita.'));
+       return this.normalize(error);
+     }),
+     tap(state=>this.revision=Math.max(this.revision,state.revision ?? 0)),
+     catchError(this.normalize)
+   );
  }
  getGame(id:string) { return this.online()?.code===id ? this.onlineRequest() : this.request(id); }
  startHand(id:string) { return this.online()?.code===id ? this.onlineRequest('hands') : this.request(id, 'hands'); }
