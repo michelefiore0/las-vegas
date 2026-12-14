@@ -13,7 +13,7 @@ from ..domain.betting import ActionType, BettingAction
 from ..domain.events import HandEvent
 from ..domain.player import Player
 
-app = FastAPI(title="Las Vegas API", version="0.6.0")
+app = FastAPI(title="Las Vegas API", version="0.7.0")
 allowed_origins = [origin.strip() for origin in os.getenv("LV_ALLOWED_ORIGINS", "http://localhost:4200,http://127.0.0.1:4200,http://localhost:5173").split(",") if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["*"])
 _sessions_lock = RLock()

@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from collections import Counter
 import random
+from .preflop_model import estimate_share
 from ..domain.cards import Card, Suit
 from ..domain.betting import ActionType, BettingAction, BettingView
 
@@ -126,6 +127,8 @@ class CpuAgent:
         legal=betting.legal
         owed=betting.current_bet_cents-betting.own_contribution_cents
         stage=len(obs.board)
+        if stage == 0:
+            return self._preflop_action(obs, betting, profile, owed)
         # La quota attesa media vale 1/N con N giocatori in mano: le soglie assolute
         # precedenti (es. 64%) non si raggiungevano quasi mai e le CPU non puntavano.
         live=sum(1 for p in obs.public_players if not p.folded and not p.eliminated)
@@ -170,6 +173,42 @@ class CpuAgent:
             if self.rng.random()<profile.bluff*(1+.2*stage):
                 return self._aggress(ActionType.RAISE,betting,1.3,profile)
         return BettingAction(self.player_id,ActionType.FOLD)
+
+    def _preflop_action(
+        self, obs: GameObservation, betting: BettingView, profile: CpuProfile, owed: int,
+    ) -> BettingAction:
+        ranks = sorted(card.rank for card in obs.own_hand)
+        # Valuta il totale iniziale e le coppie che possono restare dopo un abbinamento.
+        total = sum(ranks)
+        near_extreme = (
+            len(ranks) == 3
+            and (total >= 28 or total <= 5 or sum(ranks[:2]) <= 3 or sum(ranks[-2:]) >= 19)
+        )
+        legal = betting.legal
+        if owed == 0:
+            if (
+                near_extreme
+                and betting.current_bet_cents == 0
+                and legal.get('can_bet')
+                and self.rng.random() < profile.aggression
+            ):
+                return BettingAction(self.player_id, ActionType.BET, legal['min_raise_to_cents'])
+            return BettingAction(self.player_id, ActionType.CHECK)
+
+        if legal.get('can_call'):
+            price = owed / max(1, betting.pot_cents + owed)
+            # Una chiamata economica può valere la pena anche se la stima
+            # Monte Carlo oscilla. La tolleranza resta proporzionale al prezzo.
+            margin = min(profile.call_margin, price * 0.25)
+            required_share = price - margin
+            players = sum(not p.folded and not p.eliminated for p in obs.public_players)
+            if len(ranks) == 3 and 2 <= players <= 8:
+                share = estimate_share(ranks, players)
+            else:
+                share = self.evaluate(obs).expected_share
+            if share >= required_share:
+                return BettingAction(self.player_id, ActionType.CALL)
+        return BettingAction(self.player_id, ActionType.FOLD)
 
     def _aggress(self,kind:ActionType,betting:BettingView,strength:float,profile:CpuProfile)->BettingAction:
         """BET o RAISE con incremento proporzionale alla forza, entro i limiti legali (max 2 € per azione)."""

@@ -15,3 +15,6 @@ testpaths=["tests"]
 where = ["."]
 include = ["lasvegas*"]
 exclude = ["frontend*", "tests*"]
+
+[tool.setuptools.package-data]
+"lasvegas.ai" = ["preflop_forest.json"]
