@@ -66,3 +66,4 @@ h1 em { color:var(--lv-accent); font-style:normal; }
 .resume small { display:block; font-size:13px; font-weight:500; margin-top:4px; overflow:hidden; text-overflow:ellipsis; }
 .install { width:min(100%,470px); margin:14px auto; line-height:1.5; font-size:14px; }
 .install summary { padding:12px; text-align:center; font-weight:700; color:var(--lv-accent-strong); cursor:pointer; }
+.invite-whatsapp { display:inline-flex; align-items:center; min-height:44px; margin:4px 0 8px; padding:0 16px; border-radius:12px; background:#157d45; color:#fff; font-weight:700; text-decoration:none; }

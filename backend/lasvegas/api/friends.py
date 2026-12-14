@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import secrets
 import time
+import random
 from dataclasses import dataclass, field
 from threading import RLock
 
@@ -11,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..application.game import Game, GameConfig
 from ..domain.player import Player
 from ..domain.betting import ActionType, BettingAction
+from ..ai.strategy import CpuAgent, Difficulty, Style
 
 router = APIRouter(prefix='/api/friends', tags=['friends'])
 _lock = RLock()
@@ -32,6 +34,7 @@ class Room:
     touched: float = field(default_factory=time.monotonic)
     game: Game | None = None
     ids: dict[str, str] = field(default_factory=dict)
+    cpus: dict[str, CpuAgent] = field(default_factory=dict)
     revision: int = 0
 
 
@@ -130,7 +133,7 @@ def game_view(room: Room, token: str) -> dict:
     from types import SimpleNamespace
     game = room.game
     pid = room.ids[token]
-    result = serialize_state(SimpleNamespace(game=game, cpus={}))
+    result = serialize_state(SimpleNamespace(game=game, cpus=room.cpus))
     for player in result['players']:
         if player['id'] == pid:
             player['hand'] = [serialize_card(card) for card in next(p for p in game.players if p.id == pid).hand]
@@ -158,9 +161,17 @@ def start(code: str, authorization: str | None = Header(default=None)):
         room = get_room(code, token)
         if token != room.host: raise HTTPException(403, 'Solo chi ha creato la sala può iniziare.')
         if room.game: raise HTTPException(409, 'Partita già iniziata.')
-        if len(room.players) < 4: raise HTTPException(409, 'Servono almeno quattro giocatori.')
+        if len(room.players) < 2: raise HTTPException(409, 'Servono almeno due persone.')
         room.ids = {t: secrets.token_hex(16) for t in room.players}
-        room.game = Game([Player(room.ids[t], name, is_human=True) for t,name in room.players.items()], GameConfig())
+        players = [Player(room.ids[t], name, is_human=True) for t,name in room.players.items()]
+        used = {p.name.casefold() for p in players}
+        names = [name for name in ('Nina', 'Enzo', 'Lina', 'Ciro', 'Ada', 'Elio', 'Rosa', 'Gino') if name.casefold() not in used]
+        random.SystemRandom().shuffle(names)
+        for i in range(max(0, 4 - len(players))):
+            pid = 'cpu-' + secrets.token_hex(12)
+            players.append(Player(pid, names[i]))
+            room.cpus[pid] = CpuAgent(pid, Difficulty.HARD, random.Random(secrets.randbits(64)), Style.BALANCED)
+        room.game = Game(players, GameConfig())
         room.revision += 1
         return game_view(room, token)
 
@@ -183,23 +194,26 @@ def move(code: str, operation: str, body: Move, authorization: str | None = Head
         if not game: raise HTTPException(409, 'Partita non ancora iniziata.')
         if body.revision != room.revision: raise HTTPException(409, 'Stato cambiato. Aggiorna il tavolo.')
         try:
+            from .app import advance_cpus
+            from types import SimpleNamespace
             if operation == 'hands':
                 if game.hand and not game.hand.finished: raise RuntimeError('Mano già iniziata.')
                 game.start_hand()
                 game.start_preflop_betting()
+                advance_cpus(SimpleNamespace(game=game, cpus=room.cpus))
             elif operation == 'action':
                 betting = game.betting_round
                 pid = room.ids[token]
                 if not betting or betting.current_player_id != pid: raise RuntimeError('Non è il tuo turno.')
                 betting.act(BettingAction(pid, ActionType(body.action), body.amount_cents))
-                if game.hand and not game.hand.finished:
-                    remaining = [p for p in game.players if p.is_active and not p.folded]
-                    if len(remaining) == 1: game.hand.award_uncontested()
+                advance_cpus(SimpleNamespace(game=game, cpus=room.cpus))
             elif operation == 'next-stage':
                 if not game.hand or game.hand.finished or not game.betting_round.closed:
                     raise RuntimeError('Non è possibile avanzare adesso.')
                 if game.stage_index == 2: game.finish_hand()
-                else: game.start_next_betting_stage()
+                else:
+                    betting = game.start_next_betting_stage()
+                    if betting is not None: advance_cpus(SimpleNamespace(game=game, cpus=room.cpus))
             else: raise HTTPException(404)
             room.revision += 1
             return game_view(room, token)

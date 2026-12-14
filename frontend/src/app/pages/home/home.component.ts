@@ -32,9 +32,20 @@ export class HomeComponent {
   readonly error = signal('');
 
   constructor() {
+    const invitation = new URL(location.href).searchParams.get('sala')?.toUpperCase();
+    if (invitation && /^[A-Z2-9]{8}$/.test(invitation)) {
+      this.code = invitation;
+      this.mode = 'friends';
+    }
     if (this.api.online()) { this.mode='friends'; this.pollRoom(); }
     this.roomTimer=setInterval(()=>{if(this.api.online()) this.pollRoom();},2000);
     inject(DestroyRef).onDestroy(()=>clearInterval(this.roomTimer));
+  }
+  whatsappLink(code:string):string {
+    const link = new URL(document.baseURI);
+    link.searchParams.set('sala', code);
+    const message = 'Giochiamo a Las Vegas! Entra nella mia sala con il codice ' + code + ': ' + link.toString();
+    return 'https://wa.me/?text=' + encodeURIComponent(message);
   }
   private pollRoom():void {
     this.api.roomState().subscribe({

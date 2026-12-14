@@ -20,12 +20,20 @@
       @if (mode === 'friends') {
         @if (room(); as lobby) {
           <div class="section-kicker"><span>♠</span><div><strong>Sala {{ lobby.code }}</strong><small>Condividi questo codice con gli amici.</small></div></div>
+          <a class="invite-whatsapp" [href]="whatsappLink(lobby.code)" target="_blank" rel="noopener noreferrer">Invita su WhatsApp ↗</a>
           @for (player of lobby.players; track player.name) {
             <p>{{ player.name }} {{ player.host ? '· Organizzatore' : '' }}</p>
           }
-          <p>Da 4 a 8 giocatori · {{ lobby.players.length }}/8</p>
+          <p>{{ lobby.players.length }} {{ lobby.players.length === 1 ? 'persona collegata' : 'persone collegate' }} · massimo 8</p>
+          @if (lobby.players.length < 2) {
+            <p>Attendi almeno un amico per iniziare.</p>
+          } @else if (lobby.players.length < 4) {
+            <p>Al via aggiungeremo {{ 4 - lobby.players.length }} {{ 4 - lobby.players.length === 1 ? 'CPU difficile' : 'CPU difficili' }} per arrivare a 4 giocatori.</p>
+          } @else {
+            <p>Il tavolo è completo con i giocatori collegati. Non aggiungeremo CPU.</p>
+          }
           @if (lobby.host) {
-            <ion-button expand="block" class="start-button" (click)="startRoom()" [disabled]="lobby.players.length < 4">INIZIA PARTITA</ion-button>
+            <ion-button expand="block" class="start-button" (click)="startRoom()" [disabled]="lobby.players.length < 2">INIZIA PARTITA</ion-button>
           } @else { <p>In attesa che l’organizzatore inizi.</p> }
           <button type="button" (click)="exitRoom()">Esci dalla sala</button>
         } @else {

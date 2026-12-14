@@ -60,3 +60,25 @@ def test_friends_complete_a_hand_and_lose_room_on_restart():
         assert sum(p['chips_cents'] for p in state['players'])==10000
         _rooms.clear()
         assert client.get(f'/api/friends/rooms/{code}',headers=headers[0]).status_code==404
+
+
+def test_fills_minimum_with_hard_cpus_and_plays_their_turns():
+    from lasvegas.ai.strategy import Difficulty
+    for people, expected in ((2, 2), (3, 1), (4, 0), (5, 0)):
+        _rooms.clear()
+        with TestClient(app) as client:
+            host = client.post('/api/friends/rooms', json={'name':'Anna'}).json()
+            code = host['room']['code']
+            headers = {'Authorization': 'Bearer ' + host['token']}
+            assert client.post(f'/api/friends/rooms/{code}/start', headers=headers).status_code == 409
+            for i in range(people-1):
+                assert client.post(f'/api/friends/rooms/{code}/join', json={'name':f'Friend{i}'}).status_code == 200
+            started = client.post(f'/api/friends/rooms/{code}/start', headers=headers)
+            assert started.status_code == 200
+            assert len(started.json()['players']) == max(4,people)
+            assert len(_rooms[code].cpus) == expected
+            assert all(agent.difficulty == Difficulty.HARD for agent in _rooms[code].cpus.values())
+            hand = client.post(f'/api/friends/rooms/{code}/hands',headers=headers,json={'revision':started.json()['revision']})
+            assert hand.status_code == 200
+            state = hand.json()
+            assert state['result'] or state['betting_closed'] or state['current_player_id'] not in _rooms[code].cpus
