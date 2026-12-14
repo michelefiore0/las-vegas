@@ -19,6 +19,24 @@ export class GameApiService {
  private readonly http = inject(HttpClient);
  private readonly baseUrl = this.resolveBaseUrl();
  private readonly games = this.baseUrl + '/api/games';
+ private readonly friends = this.baseUrl + '/api/friends/rooms';
+ readonly online = signal<{code:string;token:string}|null>(this.readOnline());
+ private revision = 0;
+ private readOnline(): {code:string;token:string}|null {
+   try { const x=JSON.parse(sessionStorage.getItem('lv-online') ?? 'null'); return x?.code && x?.token ? x : null; }
+   catch { return null; }
+ }
+ private onlineHeaders() { return {Authorization: 'Bearer '+this.online()!.token}; }
+ room(create:boolean, name:string, code:string) {
+   const url=create ? this.friends : this.friends+'/'+encodeURIComponent(code.toUpperCase())+'/join';
+   return this.http.post<{token:string;room:any}>(url,{name}).pipe(tap(response=>{
+     const session={code:response.room.code,token:response.token};
+     this.online.set(session); sessionStorage.setItem('lv-online',JSON.stringify(session));
+   }),catchError(this.normalize));
+ }
+ roomState() {return this.http.get<any>(this.friends+'/'+this.online()!.code,{headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
+ startOnline() {return this.http.post<GameStateDto>(this.friends+'/'+this.online()!.code+'/start',{}, {headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
+ leaveRoom() {const s=this.online(); if (!s) return; this.http.delete(this.friends+'/'+s.code,{headers:this.onlineHeaders()}).subscribe({error:()=>{}}); this.online.set(null);sessionStorage.removeItem('lv-online');}
  readonly saved = signal<Save | null>(this.read());
  readonly recovering = signal(false);
  readonly temporary = signal(false);
@@ -92,10 +110,17 @@ export class GameApiService {
    }).pipe(catchError(this.normalize));
  }
 
- getGame(id:string) { return this.request(id); }
- startHand(id:string) { return this.request(id, 'hands'); }
- submitAction(id:string, action:PlayerActionRequest) { return this.request(id, action); }
- nextStage(id:string) { return this.request(id, 'next-stage'); }
+ private onlineRequest(move?:Move):Observable<GameStateDto> {
+   const s=this.online()!; const url=this.friends+'/'+s.code;
+   const request = !move ? this.http.get<GameStateDto>(url+'/game',{headers:this.onlineHeaders()}) :
+     this.http.post<GameStateDto>(url+'/'+(typeof move==='string'?move:'action'),
+       {revision:this.revision,...(typeof move==='string'?{}:move)}, {headers:this.onlineHeaders()});
+   return request.pipe(tap(state=>this.revision=state.revision ?? this.revision),catchError(this.normalize));
+ }
+ getGame(id:string) { return this.online()?.code===id ? this.onlineRequest() : this.request(id); }
+ startHand(id:string) { return this.online()?.code===id ? this.onlineRequest('hands') : this.request(id, 'hands'); }
+ submitAction(id:string, action:PlayerActionRequest) { return this.online()?.code===id ? this.onlineRequest(action) : this.request(id, action); }
+ nextStage(id:string) { return this.online()?.code===id ? this.onlineRequest('next-stage') : this.request(id, 'next-stage'); }
  getInfo(id:string):Observable<PlayerStateDto[]>{return this.http.get<PlayerStateDto[]>(`${this.baseUrl}/api/games/${this.saved()?.id === id ? this.saved()?.serverId : id}/info`).pipe(catchError(this.normalize));}
  private resolveBaseUrl():string {
   const localHosts=['localhost','127.0.0.1'];

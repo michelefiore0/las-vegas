@@ -13,6 +13,33 @@
     </section>
 
     <section class="setup-card" aria-labelledby="setup-title">
+      <div class="difficulty">
+        <button type="button" [class.selected]="mode === 'solo'" (click)="mode = 'solo'"><strong>Contro CPU</strong></button>
+        <button type="button" [class.selected]="mode === 'friends'" (click)="mode = 'friends'"><strong>Con amici</strong></button>
+      </div>
+      @if (mode === 'friends') {
+        @if (room(); as lobby) {
+          <div class="section-kicker"><span>♠</span><div><strong>Sala {{ lobby.code }}</strong><small>Condividi questo codice con gli amici.</small></div></div>
+          @for (player of lobby.players; track player.name) {
+            <p>{{ player.name }} {{ player.host ? '· Organizzatore' : '' }}</p>
+          }
+          <p>Da 4 a 8 giocatori · {{ lobby.players.length }}/8</p>
+          @if (lobby.host) {
+            <ion-button expand="block" class="start-button" (click)="startRoom()" [disabled]="lobby.players.length < 4">INIZIA PARTITA</ion-button>
+          } @else { <p>In attesa che l’organizzatore inizi.</p> }
+          <button type="button" (click)="exitRoom()">Esci dalla sala</button>
+        } @else {
+          @if (api.online()) { <button type="button" (click)="exitRoom()">Abbandona sessione</button> }
+          <div class="section-kicker"><span>♠</span><div><strong>Gioca con amici</strong><small>Crea una sala o inserisci il codice ricevuto.</small></div></div>
+          <label class="field-label" for="friendName">IL TUO NOME</label>
+          <ion-item class="field" lines="none"><ion-input id="friendName" [(ngModel)]="name" maxlength="24" placeholder="Come ti chiami?"></ion-input></ion-item>
+          <ion-button expand="block" class="start-button" [disabled]="loading() || !name.trim()" (click)="enterRoom(true)">CREA SALA</ion-button>
+          <label class="field-label" for="roomCode">CODICE SALA</label>
+          <ion-item class="field" lines="none"><ion-input id="roomCode" [(ngModel)]="code" maxlength="8" placeholder="Codice"></ion-input></ion-item>
+          <ion-button expand="block" [disabled]="loading() || !name.trim() || code.trim().length !== 8" (click)="enterRoom(false)">ENTRA NELLA SALA</ion-button>
+        }
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      } @else {
       @if (saved(); as game) {
         <ion-button expand="block" class="resume" (click)="audio.unlock()" [disabled]="loading()" [routerLink]="['/table', game.id]">
           <span>Riprendi partita<small>{{ game.setup.human_name }} · Mano {{ game.state.hand_number || 1 }}</small></span>
@@ -37,6 +64,7 @@
         @if (loading()) { <ion-spinner name="crescent"></ion-spinner> } @else { ENTRA AL TAVOLO <span>↗</span> }
       </ion-button>
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      }
     </section>
     @if (!standalone) {
       <details class="install">

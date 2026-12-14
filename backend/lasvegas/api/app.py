@@ -174,3 +174,7 @@ def next_stage(game_id: str):
 def get_game_info(game_id: str):
     session=get_session(game_id)
     with session.lock: return session.game.get_info()
+
+# Friend rooms are independent of the existing single-player sessions.
+from .friends import router as friends_router
+app.include_router(friends_router)

@@ -37,6 +37,8 @@ export class TableComponent {
   private readonly router = inject(Router);
   private readonly gameId = this.route.snapshot.paramMap.get('gameId') ?? '';
   private autoTimer: ReturnType<typeof setTimeout> | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  readonly onlineGame = this.api.online()?.code === this.gameId;
 
   readonly state = signal<GameStateDto | null>(null);
   readonly loading = signal(true);
@@ -191,7 +193,8 @@ export class TableComponent {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); });
+    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); if(this.pollTimer) clearInterval(this.pollTimer); });
+    if(this.onlineGame) this.pollTimer=setInterval(()=>this.pollOnline(),2000);
     if (!this.gameId) {
       this.error.set('Identificativo partita mancante.');
       this.loading.set(false);
@@ -203,6 +206,17 @@ export class TableComponent {
         else { this.apply(state, false); this.loading.set(false); this.openGuideOnFirstVisit(); }
       },
       error: error => { this.error.set(error.message || 'Impossibile caricare la partita.'); this.loading.set(false); }
+    });
+  }
+
+  private pollOnline():void {
+    if(this.busy() || this.loading()) return;
+    this.api.getGame(this.gameId).subscribe({
+      next:state=>{
+        if(state.revision !== this.state()?.revision) {this.error.set('');this.apply(state);}
+        if(state.hand_number === 0 && !this.busy()) this.beginFirstHand();
+      },
+      error:error=>this.error.set(error.message || 'Connessione non disponibile.')
     });
   }
 

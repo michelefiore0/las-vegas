@@ -1,0 +1,62 @@
+from fastapi.testclient import TestClient
+from lasvegas.api.app import app
+from lasvegas.api.friends import _rooms
+
+
+def test_lobby_membership_and_host_transfer():
+    _rooms.clear()
+    with TestClient(app) as client:
+        host = client.post('/api/friends/rooms', json={'name': 'Alice'}).json()
+        code, token = host['room']['code'], host['token']
+        assert len(code) == 8
+        assert client.get(f'/api/friends/rooms/{code}').status_code == 404
+        assert client.post(f'/api/friends/rooms/{code}/join', json={'name': 'alice'}).status_code == 409
+        guest = client.post(f'/api/friends/rooms/{code}/join', json={'name': 'Bob'}).json()
+        assert token not in str(guest['room'])
+        h = {'Authorization': f'Bearer {token}'}
+        assert len(client.get(f'/api/friends/rooms/{code}', headers=h).json()['players']) == 2
+        assert client.delete(f'/api/friends/rooms/{code}', headers=h).status_code == 200
+        g = {'Authorization': f"Bearer {guest['token']}"}
+        assert client.get(f'/api/friends/rooms/{code}', headers=g).json()['host']
+        client.delete(f'/api/friends/rooms/{code}', headers=g)
+        assert client.get(f'/api/friends/rooms/{code}', headers=g).status_code == 404
+
+
+def test_game_turns_and_private_hands():
+    _rooms.clear()
+    with TestClient(app) as client:
+        host = client.post('/api/friends/rooms', json={'name':'Alice'}).json()
+        code = host['room']['code']
+        players = [host] + [client.post(f'/api/friends/rooms/{code}/join', json={'name':name}).json() for name in ['Bob','Carla','Dario']]
+        headers = [{'Authorization': 'Bearer ' + p['token']} for p in players]
+        assert client.post(f'/api/friends/rooms/{code}/start', headers=headers[1]).status_code == 403
+        started = client.post(f'/api/friends/rooms/{code}/start', headers=headers[0]).json()
+        hand = client.post(f'/api/friends/rooms/{code}/hands', headers=headers[0], json={'revision': started['revision']}).json()
+        for h in headers:
+            state = client.get(f'/api/friends/rooms/{code}/game', headers=h).json()
+            assert len([p for p in state['players'] if 'hand' in p]) == 1
+            assert next(p for p in state['players'] if 'hand' in p)['id'] == 'human'
+        assert client.post(f'/api/friends/rooms/{code}/hands', headers=headers[0], json={'revision':started['revision']}).status_code == 409
+        nonturn = next(h for h in headers if client.get(f'/api/friends/rooms/{code}/game', headers=h).json()['current_player_id'] != 'human')
+        assert client.post(f'/api/friends/rooms/{code}/action', headers=nonturn, json={'revision':hand['revision'],'action':'fold'}).status_code == 409
+
+
+def test_friends_complete_a_hand_and_lose_room_on_restart():
+    _rooms.clear()
+    with TestClient(app) as client:
+        host = client.post('/api/friends/rooms', json={'name':'Anna'}).json()
+        code = host['room']['code']
+        players = [host] + [client.post(f'/api/friends/rooms/{code}/join', json={'name':n}).json() for n in ('Bruno','Ciro','Dina')]
+        headers = [{'Authorization': 'Bearer ' + p['token']} for p in players]
+        state = client.post(f'/api/friends/rooms/{code}/start', headers=headers[0]).json()
+        state = client.post(f'/api/friends/rooms/{code}/hands', headers=headers[0], json={'revision':state['revision']}).json()
+        for _ in range(3):
+            views = [client.get(f'/api/friends/rooms/{code}/game',headers=h).json() for h in headers]
+            index = next(i for i,v in enumerate(views) if v['current_player_id']=='human')
+            result = client.post(f'/api/friends/rooms/{code}/action',headers=headers[index],json={'revision':views[index]['revision'],'action':'fold'})
+            assert result.status_code==200, result.text
+            state = result.json()
+        assert state['result']['reason']=='uncontested'
+        assert sum(p['chips_cents'] for p in state['players'])==10000
+        _rooms.clear()
+        assert client.get(f'/api/friends/rooms/{code}',headers=headers[0]).status_code==404

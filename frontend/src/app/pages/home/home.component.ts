@@ -1,5 +1,5 @@
 import { TableAudio } from '../table/table-audio';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { IonButton, IonContent, IonInput, IonItem, IonSelect, IonSelectOption, IonSpinner } from '@ionic/angular';
@@ -15,7 +15,7 @@ import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme
   styleUrl: './home.component.scss'
 })
 export class HomeComponent {
-  private readonly api = inject(GameApiService);
+  readonly api = inject(GameApiService);
   private readonly router = inject(Router);
   readonly audio = inject(TableAudio);
   readonly saved = this.api.saved;
@@ -24,8 +24,42 @@ export class HomeComponent {
   name = '';
   cpuCount = 3;
   difficulty: CpuDifficulty = 'medium';
+  mode: 'solo'|'friends' = 'solo';
+  code = '';
+  readonly room = signal<any>(null);
+  private roomTimer?: ReturnType<typeof setInterval>;
   readonly loading = signal(false);
   readonly error = signal('');
+
+  constructor() {
+    if (this.api.online()) { this.mode='friends'; this.pollRoom(); }
+    this.roomTimer=setInterval(()=>{if(this.api.online()) this.pollRoom();},2000);
+    inject(DestroyRef).onDestroy(()=>clearInterval(this.roomTimer));
+  }
+  private pollRoom():void {
+    this.api.roomState().subscribe({
+      next: room => {
+        this.room.set(room);
+        if(room.started) void this.router.navigate(['/table', room.code]);
+      },
+      error: e=>this.error.set(e.message)
+    });
+  }
+  enterRoom(create:boolean):void {
+    if(this.loading()) return;
+    this.error.set(''); this.loading.set(true);
+    this.api.room(create,this.name.trim(),this.code.trim()).subscribe({
+      next: r=>{this.room.set(r.room);this.loading.set(false);},
+      error: e=>{this.error.set(e.message);this.loading.set(false);}
+    });
+  }
+  startRoom():void {
+    this.api.startOnline().subscribe({
+      next: ()=>void this.router.navigate(['/table',this.api.online()!.code]),
+      error: e=>this.error.set(e.message)
+    });
+  }
+  exitRoom():void {this.api.leaveRoom();this.room.set(null);this.error.set('');}
 
   create(): void {
     if (this.loading()) return;
