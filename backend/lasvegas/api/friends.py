@@ -1,6 +1,7 @@
 """Temporary friend lobbies. State is intentionally confined to one process."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import secrets
 import time
 import random
@@ -44,23 +45,46 @@ class Room:
     cpu_customized: bool = False
     seen: dict[str, float] = field(default_factory=dict)
     revision: int = 0
+    lock: RLock = field(default_factory=RLock, repr=False, compare=False)
 
 
 def clean() -> None:
     now = time.monotonic()
     for code, room in list(_rooms.items()):
-        if now - room.touched > TTL:
-            del _rooms[code]
+        # Cleanup holds the registry lock and must never wait on a busy table.
+        if not room.lock.acquire(blocking=False):
+            continue
+        try:
+            if now - room.touched > TTL:
+                del _rooms[code]
+        finally:
+            room.lock.release()
 
 
-def get_room(code: str, token: str | None) -> Room:
-    clean()
-    room = _rooms.get(code.upper())
-    if room is None or token not in room.players:
+@contextmanager
+def locked_room(code: str):
+    code = code.upper()
+    with _lock:
+        room = _rooms.get(code)
+    if room is None:
+        raise HTTPException(404, 'Sala non trovata o accesso scaduto.')
+    with room.lock:
+        # A concurrent leave or cleanup can remove a room before we acquire it.
+        with _lock:
+            if _rooms.get(code) is not room:
+                raise HTTPException(404, 'Sala non trovata o accesso scaduto.')
+        if time.monotonic() - room.touched > TTL:
+            with _lock:
+                del _rooms[code]
+            raise HTTPException(404, 'Sala non trovata o accesso scaduto.')
+        yield room
+
+
+def touch_member(room: Room, token: str | None) -> None:
+    if token not in room.players:
         raise HTTPException(404, 'Sala non trovata o accesso scaduto.')
     room.touched = time.monotonic()
     room.seen[token] = room.touched
-    return room
 
 
 def view(room: Room, token: str) -> dict:
@@ -94,11 +118,7 @@ def create(body: Join):
 
 @router.post('/rooms/{code}/join')
 def join(code: str, body: Join):
-    with _lock:
-        clean()
-        room = _rooms.get(code.upper())
-        if room is None:
-            raise HTTPException(404, 'Sala non trovata.')
+    with locked_room(code) as room:
         if room.game is not None:
             raise HTTPException(409, 'Partita già iniziata.')
         if len(room.players) >= 8:
@@ -116,23 +136,24 @@ def join(code: str, body: Join):
 @router.get('/rooms/{code}')
 def status(code: str, authorization: str | None = Header(default=None)):
     token = authorization.removeprefix('Bearer ') if authorization and authorization.startswith('Bearer ') else None
-    with _lock:
-        room = get_room(code, token)
+    with locked_room(code) as room:
+        touch_member(room, token)
         return view(room, token)
 
 
 @router.delete('/rooms/{code}')
 def leave(code: str, authorization: str | None = Header(default=None)):
     token = authorization.removeprefix('Bearer ') if authorization and authorization.startswith('Bearer ') else None
-    with _lock:
-        room = get_room(code, token)
+    with locked_room(code) as room:
+        touch_member(room, token)
         if room.game is not None:
             raise HTTPException(409, 'La partita è iniziata. Rientra con lo stesso dispositivo.')
         del room.players[token]
         room.seen.pop(token, None)
         adjust_cpus(room)
         if not room.players:
-            del _rooms[room.code]
+            with _lock:
+                del _rooms[room.code]
         elif room.host == token:
             room.host = next(iter(room.players))
         return {'ok': True}
@@ -152,8 +173,8 @@ def auth(header: str | None) -> str | None:
 @router.post('/rooms/{code}/settings')
 def settings(code: str, body: RoomSettings, authorization: str | None = Header(default=None)):
     token = auth(authorization)
-    with _lock:
-        room = get_room(code, token)
+    with locked_room(code) as room:
+        touch_member(room, token)
         if token != room.host:
             raise HTTPException(403, 'Solo l’organizzatore può scegliere le CPU.')
         if room.game:
@@ -194,8 +215,8 @@ def game_view(room: Room, token: str) -> dict:
 @router.post('/rooms/{code}/start')
 def start(code: str, authorization: str | None = Header(default=None)):
     token = auth(authorization)
-    with _lock:
-        room = get_room(code, token)
+    with locked_room(code) as room:
+        touch_member(room, token)
         if token != room.host: raise HTTPException(403, 'Solo chi ha creato la sala può iniziare.')
         if room.game: raise HTTPException(409, 'Partita già iniziata.')
         if len(room.players) < 2: raise HTTPException(409, 'Servono almeno due persone.')
@@ -217,8 +238,8 @@ def start(code: str, authorization: str | None = Header(default=None)):
 @router.get('/rooms/{code}/game')
 def state(code: str, authorization: str | None = Header(default=None)):
     token = auth(authorization)
-    with _lock:
-        room = get_room(code, token)
+    with locked_room(code) as room:
+        touch_member(room, token)
         if not room.game: raise HTTPException(409, 'Partita non ancora iniziata.')
         return game_view(room, token)
 
@@ -226,8 +247,8 @@ def state(code: str, authorization: str | None = Header(default=None)):
 @router.post('/rooms/{code}/{operation}')
 def move(code: str, operation: str, body: Move, authorization: str | None = Header(default=None)):
     token = auth(authorization)
-    with _lock:
-        room = get_room(code, token)
+    with locked_room(code) as room:
+        touch_member(room, token)
         game = room.game
         if not game: raise HTTPException(409, 'Partita non ancora iniziata.')
         if body.revision != room.revision: raise HTTPException(409, 'Stato cambiato. Aggiorna il tavolo.')

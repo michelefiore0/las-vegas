@@ -122,3 +122,36 @@ def test_presence_marks_offline_without_removing_host():
         assert response.json()['players'][1]['online'] is True
         returned = client.get(f'/api/friends/rooms/{code}',headers={'Authorization':'Bearer '+host['token']})
         assert returned.status_code == 200 and returned.json()['host']
+
+
+def test_slow_cpu_in_one_room_does_not_block_another(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from importlib import import_module
+    from threading import Event
+
+    from lasvegas.api import friends
+
+    entered = Event()
+    release = Event()
+
+    def slow_cpu(_session):
+        entered.set()
+        assert release.wait(5)
+
+    monkeypatch.setattr(import_module('lasvegas.api.app'), 'advance_cpus', slow_cpu)
+    busy = friends.create(friends.Join(name='Host'))
+    other = friends.create(friends.Join(name='Other'))
+    code = busy['room']['code']
+    header = 'Bearer ' + busy['token']
+    friends.join(code, friends.Join(name='Guest'))
+    game = friends.start(code, header)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        move = pool.submit(friends.move, code, 'hands', friends.Move(revision=game['revision']), header)
+        try:
+            assert entered.wait(2)
+            status = pool.submit(friends.status, other['room']['code'], 'Bearer ' + other['token'])
+            assert status.result(timeout=2)['code'] == other['room']['code']
+        finally:
+            release.set()
+        assert move.result(timeout=2)['hand_number'] == 1
