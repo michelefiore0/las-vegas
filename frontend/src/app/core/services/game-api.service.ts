@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, catchError, defer, firstValueFrom, retry, throwError, timer, tap, switchMap } from 'rxjs';
+import { Observable, catchError, defer, firstValueFrom, retry, throwError, timer, tap, switchMap, map, of } from 'rxjs';
 import { CreateGameRequest,CreateGameResponse,GameStateDto,PlayerActionRequest,PlayerStateDto } from '../models/game.models';
 type Move = 'hands' | 'next-stage' | PlayerActionRequest;
 interface Save {
@@ -22,7 +22,9 @@ export class GameApiService {
  private readonly friends = this.baseUrl + '/api/friends/rooms';
  readonly online = signal<{code:string;token:string}|null>(this.readOnline());
  private revision = 0;
+ private latestOnlineState: GameStateDto | null = null;
  readonly syncNotice = signal('');
+ readonly onlineStorageWarning = signal(false);
  private readOnline(): {code:string;token:string}|null {
    try { const x=JSON.parse(sessionStorage.getItem('lv-online') ?? 'null'); return x?.code && x?.token ? x : null; }
    catch { return null; }
@@ -32,13 +34,36 @@ export class GameApiService {
    const url=create ? this.friends : this.friends+'/'+encodeURIComponent(code.toUpperCase())+'/join';
    return this.http.post<{token:string;room:any}>(url,{name}).pipe(tap(response=>{
      const session={code:response.room.code,token:response.token};
-     this.online.set(session); sessionStorage.setItem('lv-online',JSON.stringify(session));
+     this.revision = 0;
+     this.latestOnlineState = null;
+     this.syncNotice.set('');
+     this.online.set(session);
+     try { sessionStorage.setItem('lv-online',JSON.stringify(session)); this.onlineStorageWarning.set(false); }
+     catch { this.onlineStorageWarning.set(true); }
    }),catchError(this.normalize));
  }
  roomState() {return this.http.get<any>(this.friends+'/'+this.online()!.code,{headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
  setRoomCpus(cpu_count:number) {return this.http.post<any>(this.friends+'/'+this.online()!.code+'/settings',{cpu_count},{headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
  startOnline() {return this.http.post<GameStateDto>(this.friends+'/'+this.online()!.code+'/start',{}, {headers:this.onlineHeaders()}).pipe(catchError(this.normalize));}
- leaveRoom() {const s=this.online(); if (!s) return; this.http.delete(this.friends+'/'+s.code,{headers:this.onlineHeaders()}).subscribe({error:()=>{}}); this.online.set(null);sessionStorage.removeItem('lv-online');}
+ leaveRoom(): Observable<void> {
+   const s = this.online();
+   if (!s) return of(void 0);
+   const clear = () => {
+     if (this.online()?.code !== s.code || this.online()?.token !== s.token) return;
+     this.online.set(null);
+     this.revision = 0;
+     this.latestOnlineState = null;
+     this.onlineStorageWarning.set(false);
+     try { sessionStorage.removeItem('lv-online'); } catch { /* Storage may be unavailable. */ }
+   };
+   return this.http.delete(this.friends+'/'+encodeURIComponent(s.code), {headers:{Authorization:'Bearer '+s.token}}).pipe(
+     map(() => { clear(); }),
+     catchError((error: HttpErrorResponse) => {
+       if (error.status === 404) { clear(); return of(void 0); }
+       return this.normalize(error);
+     })
+   );
+ }
  readonly saved = signal<Save | null>(this.read());
  readonly recovering = signal(false);
  readonly temporary = signal(false);
@@ -113,20 +138,27 @@ export class GameApiService {
  }
 
  private onlineRequest(move?:Move):Observable<GameStateDto> {
-   const s=this.online()!; const url=this.friends+'/'+s.code;
-   const request = !move ? this.http.get<GameStateDto>(url+'/game',{headers:this.onlineHeaders()}) :
+   const s=this.online()!; const url=this.friends+'/'+s.code; const headers={Authorization:'Bearer '+s.token};
+   const request = !move ? this.http.get<GameStateDto>(url+'/game',{headers}) :
      this.http.post<GameStateDto>(url+'/'+(typeof move==='string'?move:'action'),
-       {revision:this.revision,...(typeof move==='string'?{}:move)}, {headers:this.onlineHeaders()});
+       {revision:this.revision,...(typeof move==='string'?{}:move)}, {headers});
    return request.pipe(
      catchError((error:HttpErrorResponse)=>{
        if (move && error.status===409 && error.error?.detail==='Stato cambiato. Aggiorna il tavolo.') {
          if(typeof move !== 'string') this.syncNotice.set('Il tavolo è stato aggiornato. Controlla il turno prima di riprovare.');
-         return this.http.get<GameStateDto>(url+'/game',{headers:this.onlineHeaders()});
+         return this.http.get<GameStateDto>(url+'/game',{headers});
        }
        if(error.status===404) return throwError(()=>new Error('La sala non è più disponibile. Torna al menu e crea una nuova partita.'));
        return this.normalize(error);
      }),
-     tap(state=>this.revision=Math.max(this.revision,state.revision ?? 0)),
+     map(state=>{
+       if (this.online()?.code !== s.code || this.online()?.token !== s.token) throw new Error('La sala attiva è cambiata.');
+       const revision = state.revision ?? 0;
+       if (revision < this.revision && this.latestOnlineState) return this.latestOnlineState;
+       this.revision = revision;
+       this.latestOnlineState = state;
+       return state;
+     }),
      catchError(this.normalize)
    );
  }

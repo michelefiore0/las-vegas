@@ -361,10 +361,17 @@ export class TableComponent {
   }
 
   leave(): void {
-    this.clearAuto();
-    this.replay.destroy();
-    if(this.onlineGame && this.error().startsWith('La sala non è più disponibile')) this.api.leaveRoom();
-    void this.router.navigate(['/'], { replaceUrl: true });
+    const navigateHome = () => {
+      this.clearAuto();
+      this.replay.destroy();
+      void this.router.navigate(['/'], { replaceUrl: true });
+    };
+    if(this.onlineGame && this.error().startsWith('La sala non è più disponibile')) {
+      this.api.leaveRoom().subscribe({
+        next: navigateHome,
+        error: error => this.error.set(error.message || 'Impossibile uscire dalla sala.')
+      });
+    } else navigateHome();
   }
 
   // ---------- Testi della cronaca ----------

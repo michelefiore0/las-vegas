@@ -6,6 +6,7 @@ import { IonButton, IonContent, IonInput, IonItem, IonSelect, IonSelectOption, I
 import { GameApiService } from '../../core/services/game-api.service';
 import { CpuDifficulty } from '../../core/models/game.models';
 import { ThemeToggleComponent } from '../../shared/components/theme-toggle/theme-toggle.component';
+import { finalize, timeout } from 'rxjs';
 
 @Component({
   selector: 'lv-home',
@@ -28,6 +29,9 @@ export class HomeComponent {
   code = '';
   readonly room = signal<any>(null);
   private roomTimer?: ReturnType<typeof setInterval>;
+  private pollingError = '';
+  private polling = false;
+  private roomGeneration = 0;
   readonly loading = signal(false);
   readonly error = signal('');
   readonly cpuSaving = signal(false);
@@ -58,19 +62,34 @@ export class HomeComponent {
   }
   setCpus(value:number):void {
     if(this.cpuSaving()) return;
+    const session = this.api.online();
+    const generation = ++this.roomGeneration;
     this.error.set(''); this.cpuSaving.set(true);
     this.api.setRoomCpus(value).subscribe({
-      next:room=>{this.room.set(room);this.cpuSaving.set(false);},
-      error:e=>{this.error.set(e.message);this.cpuSaving.set(false);this.pollRoom();}
+      next:room=>{this.cpuSaving.set(false);if(this.api.online() === session && generation === this.roomGeneration && !this.loading()) this.room.set(room);},
+      error:e=>{this.cpuSaving.set(false);if(this.api.online() === session && generation === this.roomGeneration && !this.loading()) {this.error.set(e.message);this.pollRoom();}}
     });
   }
   private pollRoom():void {
-    this.api.roomState().subscribe({
+    const session = this.api.online();
+    if (!session || this.polling || this.cpuSaving() || this.loading()) return;
+    const generation = this.roomGeneration;
+    this.polling = true;
+    this.api.roomState().pipe(timeout(10000), finalize(() => { this.polling = false; })).subscribe({
       next: room => {
+        if (this.api.online() !== session || this.loading() || this.cpuSaving() || generation !== this.roomGeneration) return;
+        if (this.pollingError && this.error() === this.pollingError) this.error.set('');
+        this.pollingError = '';
         this.room.set(room);
         if(room.started) void this.router.navigate(['/table', room.code]);
       },
-      error: e=>this.error.set(e.message)
+      error: e=>{
+        if (this.api.online() !== session || this.loading() || generation !== this.roomGeneration) return;
+        if (!this.error() || this.error() === this.pollingError) {
+          this.pollingError = e.name === 'TimeoutError' ? 'La sala non risponde. Riprovo automaticamente.' : e.message;
+          this.error.set(this.pollingError);
+        }
+      }
     });
   }
   enterRoom(create:boolean):void {
@@ -90,7 +109,15 @@ export class HomeComponent {
       error: e=>{this.loading.set(false);this.error.set(e.message);this.pollRoom();}
     });
   }
-  exitRoom():void {this.api.leaveRoom();this.room.set(null);this.error.set('');}
+  exitRoom():void {
+    if (this.loading()) return;
+    this.roomGeneration++;
+    this.loading.set(true); this.error.set('');
+    this.api.leaveRoom().subscribe({
+      next: () => {this.room.set(null); this.loading.set(false);},
+      error: e => {this.error.set(e.message); this.loading.set(false);}
+    });
+  }
 
   create(): void {
     if (this.loading()) return;

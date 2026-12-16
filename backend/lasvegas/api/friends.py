@@ -257,9 +257,9 @@ def move(code: str, operation: str, body: Move, authorization: str | None = Head
             from types import SimpleNamespace
             if operation == 'hands':
                 if game.hand and not game.hand.finished: raise RuntimeError('Mano già iniziata.')
-                game.start_hand()
-                game.start_preflop_betting()
-                advance_cpus(SimpleNamespace(game=game, cpus=room.cpus))
+                if game.start_hand() is not None:
+                    game.start_preflop_betting()
+                    advance_cpus(SimpleNamespace(game=game, cpus=room.cpus))
             elif operation == 'action':
                 betting = game.betting_round
                 pid = room.ids[token]

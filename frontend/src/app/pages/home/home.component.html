@@ -12,10 +12,10 @@
       <div class="feature-row"><span>40 CARTE NAPOLETANE</span><i></i><span>3–7 CPU</span><i></i><span>FICHES VIRTUALI</span></div>
     </section>
 
-    <section class="setup-card" aria-labelledby="setup-title">
+    <section class="setup-card" aria-label="Configurazione della partita">
       <div class="difficulty mode-tabs">
-        <button type="button" [class.selected]="mode === 'solo'" (click)="mode = 'solo'"><strong>Contro CPU</strong></button>
-        <button type="button" [class.selected]="mode === 'friends'" (click)="mode = 'friends'"><strong>Con amici</strong></button>
+        <button type="button" [class.selected]="mode === 'solo'" [attr.aria-pressed]="mode === 'solo'" (click)="mode = 'solo'"><strong>Contro CPU</strong></button>
+        <button type="button" [class.selected]="mode === 'friends'" [attr.aria-pressed]="mode === 'friends'" (click)="mode = 'friends'"><strong>Con amici</strong></button>
       </div>
       @if (mode === 'friends') {
         @if (room(); as lobby) {
@@ -28,7 +28,7 @@
                 <div class="lobby-player"><span class="player-avatar">{{ player.name.slice(0, 1).toUpperCase() }}</span><span>{{ player.name }} <small>{{ player.host ? 'Organizzatore · ' : '' }}{{ player.online ? 'Online' : 'Non raggiungibile' }}</small></span><i [class.offline]="!player.online" [attr.aria-label]="player.online ? 'Online' : 'Non raggiungibile'"></i></div>
               }
             </div>
-            <small class="presence-note">Aggiornamento automatico · il posto resta riservato se perdi la connessione</small>
+            <small class="presence-note">Il posto resta riservato su questo dispositivo se perdi la connessione. La sala scade dopo due ore di inattività e può andare persa se il server si riavvia.</small>
           </div>
           <div class="cpu-card"><div><strong>Giocatori CPU</strong><small>Difficoltà difficile</small></div>
             @if (lobby.host) {
@@ -58,6 +58,7 @@
           <ion-item class="field" lines="none"><ion-input id="roomCode" [(ngModel)]="code" maxlength="8" placeholder="Codice"></ion-input></ion-item>
           <ion-button expand="block" [disabled]="loading() || !name.trim() || code.trim().length !== 8" (click)="enterRoom(false)">ENTRA NELLA SALA</ion-button>
         }
+        @if (api.online() && api.onlineStorageWarning()) { <p class="error" role="status">Il salvataggio della sessione non è disponibile: non potrai rientrare dopo aver chiuso la scheda.</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       } @else {
       @if (saved(); as game) {

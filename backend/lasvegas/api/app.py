@@ -137,8 +137,10 @@ def start_hand(game_id: str):
         with session.lock:
             game=session.game
             if game.hand_number>0 and game.hand and not game.hand.finished: raise RuntimeError("Esiste già una mano in corso.")
-            game.start_hand(); game.start_preflop_betting()
-            advance_cpus(session); state=serialize_state(session); state["game_id"]=game_id; return state
+            if game.start_hand() is not None:
+                game.start_preflop_betting()
+                advance_cpus(session)
+            state=serialize_state(session); state["game_id"]=game_id; return state
     except (RuntimeError,ValueError) as exc: raise HTTPException(status_code=409,detail=str(exc)) from exc
 
 @app.post("/api/games/{game_id}/action")

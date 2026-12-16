@@ -39,7 +39,7 @@ class Game:
     @property
     def is_over(self) -> bool:
         return len(self.survivors) <= self.config.end_survivors
-    def start_hand(self) -> Hand:
+    def start_hand(self) -> Hand | None:
         if self.is_over:
             raise RuntimeError('Partita terminata: sono rimasti tre o meno superstiti.')
         # Chi non può pagare l'ante obbligatorio senza azzerare il saldo è eliminato
@@ -50,7 +50,7 @@ class Game:
                 p.folded = True
                 p.clear_hand()
         if self.is_over:
-            raise RuntimeError('Partita terminata: dopo l’ante resterebbero tre o meno superstiti.')
+            return None
         active_indices = [i for i, p in enumerate(self.players) if p.is_active]
         self.button_index = next(i for i in active_indices if i > self.button_index) if any(i > self.button_index for i in active_indices) else active_indices[0]
         self.hand_number += 1

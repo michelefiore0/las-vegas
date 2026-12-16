@@ -34,7 +34,8 @@ def run_cpu_tournament(games=100, players_per_game=4,
         while not game.is_over and hand_count < 3000:
             hand_count += 1
             try:
-                game.start_hand()
+                if game.start_hand() is None:
+                    break
             except RuntimeError:
                 if game.is_over:
                     break

@@ -3,6 +3,23 @@ from lasvegas.api.app import app
 from lasvegas.api.friends import _rooms
 
 
+def test_terminal_elimination_is_successful_and_increments_revision():
+    _rooms.clear()
+    with TestClient(app) as client:
+        host = client.post('/api/friends/rooms', json={'name': 'Alice'}).json()
+        code = host['room']['code']
+        client.post(f'/api/friends/rooms/{code}/join', json={'name': 'Bob'})
+        headers = {'Authorization': 'Bearer ' + host['token']}
+        initial = client.post(f'/api/friends/rooms/{code}/start', headers=headers).json()
+        _rooms[code].game.players[0].chips_cents = 0
+        response = client.post(f'/api/friends/rooms/{code}/hands', headers=headers,
+                               json={'revision': initial['revision']})
+        assert response.status_code == 200
+        assert response.json()['game_over'] is True
+        assert response.json()['revision'] == initial['revision'] + 1
+        assert client.get(f'/api/friends/rooms/{code}/game', headers=headers).json()['game_over'] is True
+
+
 def test_lobby_membership_and_host_transfer():
     _rooms.clear()
     with TestClient(app) as client:
