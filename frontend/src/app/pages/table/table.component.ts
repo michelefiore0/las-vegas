@@ -41,6 +41,20 @@ export class TableComponent {
   private polling = false;
   readonly onlineGame = this.api.online()?.code === this.gameId;
 
+  private readonly clock = signal(0);
+  private readonly expiresAt = signal<number | null>(null);
+  readonly turnSeconds = computed(() => {
+    const end = this.expiresAt();
+    return end === null ? null : Math.max(0, Math.ceil((end - this.clock()) / 1000));
+  });
+  readonly turnLabel = computed(() => {
+    const id = this.state()?.current_player_id;
+    return id === 'human' ? 'È il tuo turno' : 'Turno di ' + this.name(id ?? null);
+  });
+  readonly timedOutThisHand = computed(() => this.state()?.events.some(
+    e => e.player_id === 'human' && e.data.timeout && e.data.action === 'fold'
+  ));
+
   readonly state = signal<GameStateDto | null>(null);
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -195,7 +209,11 @@ export class TableComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); if(this.pollTimer) clearInterval(this.pollTimer); });
-    if(this.onlineGame) this.pollTimer=setInterval(()=>this.pollOnline(),2000);
+    if (this.onlineGame) {
+      this.pollTimer = setInterval(() => this.pollOnline(), 2000);
+      const ticker = setInterval(() => this.clock.set(performance.now()), 250);
+      inject(DestroyRef).onDestroy(() => clearInterval(ticker));
+    }
     if (!this.gameId) {
       this.error.set('Identificativo partita mancante.');
       this.loading.set(false);
@@ -218,6 +236,7 @@ export class TableComponent {
         this.polling = false;
         this.error.set('');
         if((state.revision ?? 0) > (this.state()?.revision ?? -1)) this.apply(state);
+        else if (state.turn_deadline !== this.state()?.turn_deadline) this.apply(state, false);
         if(state.hand_number === 0 && !this.busy()) this.beginFirstHand();
       },
       error:error=>{
@@ -247,10 +266,17 @@ export class TableComponent {
     this.clearAuto();
     if (!state.result) this.resultOpen.set(false);
     this.state.set(state);
-    this.replay.sync(state, animate);
+    const now = performance.now();
+    this.clock.set(now);
+    this.expiresAt.set(this.onlineGame && state.turn_deadline != null && state.server_now != null
+      ? now + 1000 * (state.turn_deadline - state.server_now) : null);
+    if (state.current_player_id !== 'human' || state.result) this.wagerOpen.set(false);
+    this.replay.sync(state, animate && !(this.onlineGame && state.current_player_id === 'human'));
+
   }
 
   private openGuideOnFirstVisit(): void {
+    if (this.onlineGame) return;
     try {
       if (localStorage.getItem('lv-table-guide-seen') !== 'yes') this.guideOpen.set(true);
     } catch { this.guideOpen.set(true); }
@@ -405,7 +431,7 @@ export class TableComponent {
         const human = e.player_id === 'human';
         switch (d.action) {
           case 'check': return `${who} ${human ? 'bussi' : 'bussa'}.`;
-          case 'fold': return `${who} ${human ? 'lasci' : 'lascia'} la mano.`;
+          case 'fold': return d.timeout ? `Tempo scaduto. ${who} ${human ? 'lasci' : 'lascia'} questa mano.` : `${who} ${human ? 'lasci' : 'lascia'} la mano.`;
           case 'call': return `${who} ${human ? 'vedi' : 'vede'} con ${this.money(d.paid_cents ?? 0)}.`;
           case 'bet': return `${who} ${human ? 'punti' : 'punta'} ${this.money(d.total_cents ?? 0)}.`;
           case 'raise': return `${who} ${human ? 'rilanci' : 'rilancia'} a ${this.money(d.total_cents ?? 0)}.`;

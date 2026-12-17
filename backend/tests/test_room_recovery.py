@@ -6,7 +6,7 @@ from lasvegas.api.app import app
 from lasvegas.api.friends import TTL, _rooms
 
 
-def test_existing_token_recovers_started_game_but_restart_loses_it():
+def test_existing_token_recovers_started_game_in_memory_mode():
     _rooms.clear()
     with TestClient(app) as client:
         host = client.post('/api/friends/rooms', json={'name': 'Alice'}).json()
@@ -21,10 +21,12 @@ def test_existing_token_recovers_started_game_but_restart_loses_it():
         with TestClient(app) as reconnected:
             after = reconnected.get(url + '/game', headers=gh)
             assert after.status_code == 200
-            assert after.json() == before
+            current = after.json()
+            assert current.pop('server_now') >= before.pop('server_now')
+            assert current == before
             assert after.json()['revision'] == started['revision']
             assert reconnected.post(url + '/join', json={'name': 'Bob'}).status_code == 409
-        # The registry is process-local: clearing it models a process restart.
+        # Explicit in-memory mode has no disk checkpoint.
         _rooms.clear()
         assert client.get(url + '/game', headers=gh).status_code == 404
 

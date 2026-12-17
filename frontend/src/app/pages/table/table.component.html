@@ -26,6 +26,15 @@
           <div class="pot-meta"><span class="meta-label">PIATTO</span><strong>{{ money(potCents()) }}</strong></div>
         </section>
 
+        @if (turnSeconds() !== null) {
+          <div class="turn-clock">
+            <span role="status">{{ turnLabel() }}</span>
+            <strong role="timer" aria-live="off">{{ turnSeconds() }} s</strong>
+          </div>
+        }
+        @if (timedOutThisHand()) {
+          <p class="save-note" role="status">Tempo scaduto. Hai passato questa mano.</p>
+        }
         <section class="table-surface" [class.has-result]="!!game.result" aria-label="Tavolo di gioco">
           <div class="opponents-heading">
             <span>{{ opponents().length }} {{ opponents().length === 1 ? 'AVVERSARIO IN MANO' : 'AVVERSARI IN MANO' }}</span>

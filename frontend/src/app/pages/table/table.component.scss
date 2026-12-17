@@ -337,3 +337,6 @@ ion-modal ion-header,ion-modal ion-toolbar { --background:var(--lv-panel); --col
   background:var(--lv-accent-strong);
   font-weight:700;
 }
+
+.turn-clock { display: flex; justify-content: center; gap: .75rem; align-items: baseline; grid-column: 1 / -1; }
+.turn-clock strong { font-variant-numeric: tabular-nums; }

@@ -1,7 +1,10 @@
-"""Temporary friend lobbies. State is intentionally confined to one process."""
+"""Friend lobbies served by one worker with private SQLite checkpoints."""
 from __future__ import annotations
 
 from contextlib import contextmanager
+import os
+from pathlib import Path
+from .room_store import RoomStore
 import secrets
 import time
 import random
@@ -45,7 +48,28 @@ class Room:
     cpu_customized: bool = False
     seen: dict[str, float] = field(default_factory=dict)
     revision: int = 0
+    turn_deadline: float | None = None
     lock: RLock = field(default_factory=RLock, repr=False, compare=False)
+
+
+_store: RoomStore | None = None
+
+
+def storage():
+    global _store
+    path = os.getenv('LV_ROOMS_DB', str(Path(__file__).resolve().parents[2] / '.local-data' / 'rooms.sqlite3'))
+    if path == ':memory:':
+        return None
+    with _lock:
+        if _store is None:
+            store = RoomStore(path)
+            _rooms.update(store.recover(TTL))
+            _store = store
+        return _store
+
+
+def room_version(room):
+    return (room.revision, room.host, tuple(room.players), room.cpu_count, room.cpu_customized)
 
 
 def clean() -> None:
@@ -56,6 +80,8 @@ def clean() -> None:
             continue
         try:
             if now - room.touched > TTL:
+                if _store:
+                    _store.write(room, delete=True)
                 del _rooms[code]
         finally:
             room.lock.release()
@@ -63,6 +89,7 @@ def clean() -> None:
 
 @contextmanager
 def locked_room(code: str):
+    store = storage()
     code = code.upper()
     with _lock:
         room = _rooms.get(code)
@@ -75,9 +102,27 @@ def locked_room(code: str):
                 raise HTTPException(404, 'Sala non trovata o accesso scaduto.')
         if time.monotonic() - room.touched > TTL:
             with _lock:
+                if _store:
+                    _store.write(room, delete=True)
                 del _rooms[code]
             raise HTTPException(404, 'Sala non trovata o accesso scaduto.')
-        yield room
+        if getattr(room, "storage_failed", False):
+            raise HTTPException(503, "Archivio sala non disponibile. Riprovare dopo il ripristino.")
+        before = room_version(room)
+        touched = room.touched
+        try:
+            yield room
+        finally:
+            if store and (room.touched != touched or room_version(room) != before):
+                try:
+                    store.write(room, delete=code not in _rooms, heartbeat=room_version(room) == before)
+                except Exception:
+                    # Fail closed. Serving another move on uncommitted state could
+                    # acknowledge a history that would be lost on the next restart.
+                    room.storage_failed = True
+                    with _lock:
+                        _rooms[code] = room
+                    raise
 
 
 def touch_member(room: Room, token: str | None) -> None:
@@ -100,6 +145,7 @@ def adjust_cpus(room: Room) -> None:
 
 @router.post('/rooms', status_code=201)
 def create(body: Join):
+    store = storage()
     with _lock:
         clean()
         if len(_rooms) >= MAX_ROOMS:
@@ -112,6 +158,8 @@ def create(body: Join):
         room = Room(code, token, {token: body.name})
         room.seen[token] = room.touched
         adjust_cpus(room)
+        if store:
+            store.write(room)
         _rooms[code] = room
         return {'token': token, 'room': view(room, token)}
 
@@ -186,6 +234,42 @@ def settings(code: str, body: RoomSettings, authorization: str | None = Header(d
         return view(room, token)
 
 
+TURN_SECONDS = 45
+
+
+def turn_now() -> float:
+    return time.time()
+
+
+def arm_turn(room: Room) -> None:
+    game = room.game
+    betting = game.betting_round
+    if (game.hand and not game.hand.finished and betting and not betting.closed
+            and betting.current_player_id in room.ids.values()):
+        room.turn_deadline = turn_now() + TURN_SECONDS
+    else:
+        room.turn_deadline = None
+
+
+def enforce_turn(room: Room) -> None:
+    """Called under the room lock before reads and player commands."""
+    if room.turn_deadline is None:
+        arm_turn(room)
+        return
+    if turn_now() < room.turn_deadline:
+        return
+
+    from .app import advance_cpus
+    from types import SimpleNamespace
+    game = room.game
+    betting = game.betting_round
+    betting.act(BettingAction(betting.current_player_id, ActionType.FOLD))
+    game.hand.events[-1].data['timeout'] = True
+    advance_cpus(SimpleNamespace(game=game, cpus=room.cpus))
+    room.revision += 1
+    arm_turn(room)
+
+
 def game_view(room: Room, token: str) -> dict:
     from .app import serialize_state, serialize_card
     from types import SimpleNamespace
@@ -208,6 +292,8 @@ def game_view(room: Room, token: str) -> dict:
     result = remap(result)
     result['game_id'] = room.code
     result['revision'] = room.revision
+    result['turn_deadline'] = room.turn_deadline
+    result['server_now'] = turn_now()
     result['is_host'] = token == room.host
     return result
 
@@ -241,6 +327,7 @@ def state(code: str, authorization: str | None = Header(default=None)):
     with locked_room(code) as room:
         touch_member(room, token)
         if not room.game: raise HTTPException(409, 'Partita non ancora iniziata.')
+        enforce_turn(room)
         return game_view(room, token)
 
 
@@ -251,6 +338,7 @@ def move(code: str, operation: str, body: Move, authorization: str | None = Head
         touch_member(room, token)
         game = room.game
         if not game: raise HTTPException(409, 'Partita non ancora iniziata.')
+        enforce_turn(room)
         if body.revision != room.revision: raise HTTPException(409, 'Stato cambiato. Aggiorna il tavolo.')
         try:
             from .app import advance_cpus
@@ -275,6 +363,7 @@ def move(code: str, operation: str, body: Move, authorization: str | None = Head
                     if betting is not None: advance_cpus(SimpleNamespace(game=game, cpus=room.cpus))
             else: raise HTTPException(404)
             room.revision += 1
+            arm_turn(room)
             return game_view(room, token)
         except (ValueError, KeyError, RuntimeError) as exc:
             raise HTTPException(409, str(exc)) from exc

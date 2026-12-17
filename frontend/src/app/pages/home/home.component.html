@@ -28,7 +28,7 @@
                 <div class="lobby-player"><span class="player-avatar">{{ player.name.slice(0, 1).toUpperCase() }}</span><span>{{ player.name }} <small>{{ player.host ? 'Organizzatore · ' : '' }}{{ player.online ? 'Online' : 'Non raggiungibile' }}</small></span><i [class.offline]="!player.online" [attr.aria-label]="player.online ? 'Online' : 'Non raggiungibile'"></i></div>
               }
             </div>
-            <small class="presence-note">Il posto resta riservato su questo dispositivo se perdi la connessione. La sala scade dopo due ore di inattività e può andare persa se il server si riavvia.</small>
+            <small class="presence-note">Per rientrare, riapri il tavolo in questa scheda. Hai 45 secondi per giocare il tuo turno. Allo scadere passi la mano e conservi il posto. La sala scade dopo due ore di inattività.</small>
           </div>
           <div class="cpu-card"><div><strong>Giocatori CPU</strong><small>Difficoltà difficile</small></div>
             @if (lobby.host) {

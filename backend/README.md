@@ -88,8 +88,21 @@ PY
 
 ## Limiti da tenere presenti
 
-- Sessioni API conservate in memoria: riavvio del backend = partite perse; non c'è ancora database o autenticazione.
+- Le sessioni in solitaria dell’API sono conservate in memoria. Dopo un riavvio, il frontend può ricostruirle dal salvataggio locale. Le sale con amici usano il salvataggio descritto qui sotto.
 - Non sono implementati all-in e piatti laterali, come deciso per MVP.
 - La risoluzione `uncontested` (tutti gli altri hanno foldato) segue il comportamento standard del poker. Da confermare esplicitamente rispetto alla regola specifica Las Vegas.
-- La memoria persistente degli avversari e il machine learning addestrato sono esclusi da questa iterazione.
-- Prima del deploy servono persistenza, gestione sessioni, rate limiting, autenticazione e configurazione CORS restrittiva.
+- Le partite in solitaria e la creazione delle sale sono accessibili senza account.
+
+### Salvataggio delle sale con amici
+
+Il backend salva le sale in SQLite, per impostazione predefinita in
+`backend/.local-data/rooms.sqlite3`. Ogni azione confermata viene salvata prima
+della risposta. I partecipanti rientrano dalla scheda con il token della sala.
+Le sale inattive scadono dopo due ore. Il salvataggio contiene anche carte
+private e credenziali di rientro. Riservare la directory all'utente del backend.
+
+Per conservare le partite durante un deploy, montare un disco persistente e
+impostare `LV_ROOMS_DB` al percorso del database su quel disco. Avviare un solo
+worker Uvicorn e una sola istanza per volume. Il blueprint attuale non configura
+un disco persistente. Su filesystem effimero la sostituzione dell'istanza perde
+i dati. Il solo riavvio del processo conserva le sale se il file resta presente.

@@ -30,3 +30,6 @@ npm-debug.log*
 # Local Codex team configuration
 /.codex/
 /AGENTS.md
+
+# Private multiplayer room database
+/backend/.local-data/

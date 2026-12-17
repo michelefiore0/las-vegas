@@ -24,8 +24,8 @@ export interface TableSnapshotDto { pot_cents:number; board_count:number; chips_
 export type HandEventKind = 'hand_start' | 'reveal' | 'match' | 'action' | 'result';
 export interface HandEventDto {
   seq:number; kind:HandEventKind; player_id:string|null; table:TableSnapshotDto|null;
-  data:{ action?:PlayerAction; paid_cents?:number; total_cents?:number; current_bet_cents?:number; cards?:CardDto[]; reason?:GameResultDto['reason']; payouts_cents?:Record<string,number>; ante_cents?:number; };
+  data:{ timeout?:boolean; action?:PlayerAction; paid_cents?:number; total_cents?:number; current_bet_cents?:number; cards?:CardDto[]; reason?:GameResultDto['reason']; payouts_cents?:Record<string,number>; ante_cents?:number; };
 }
-export interface GameStateDto { revision?:number; is_host?:boolean; game_id:string|null; game_over:boolean; hand_number:number; stage_index:number; stage_name:string; board:CardDto[]; played_cards:Array<{player_id:string;card:CardDto}>; pot_cents:number; players:PlayerStateDto[]; current_player_id:string|null; betting_closed:boolean|null; betting:BettingStateDto|null; result:GameResultDto|null; button_player_id:string|null; events:HandEventDto[]; }
+export interface GameStateDto { turn_deadline?:number|null; server_now?:number; revision?:number; is_host?:boolean; game_id:string|null; game_over:boolean; hand_number:number; stage_index:number; stage_name:string; board:CardDto[]; played_cards:Array<{player_id:string;card:CardDto}>; pot_cents:number; players:PlayerStateDto[]; current_player_id:string|null; betting_closed:boolean|null; betting:BettingStateDto|null; result:GameResultDto|null; button_player_id:string|null; events:HandEventDto[]; }
 export interface CreateGameResponse { game_id:string; state:GameStateDto; }
 export interface PlayerActionRequest { action:PlayerAction; amount_cents?:number; }
