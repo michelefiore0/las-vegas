@@ -11,11 +11,17 @@
     } @else if (api.temporary()) {
       <p class="save-note" role="alert">Salvataggio temporaneo. Chiudendo la pagina potresti perdere la partita.</p>
     }
-    @if (loading() && !api.recovering()) {
+    @if (loading() && state() && !api.recovering()) {
+      <p class="save-note" role="status">Verifica della partita…</p>
+    } @else if (loading() && !api.recovering()) {
       <div class="state-message"><ion-spinner name="crescent"></ion-spinner><span>Preparazione del tavolo…</span></div>
     }
     @if (error() && !state()) {
-      <div class="state-message error-state"><p>{{ error() }}</p><ion-button (click)="leave()">TORNA AL MENU</ion-button></div>
+      <div class="state-message error-state">
+        <p>{{ error() }}</p>
+        @if (!verified()) { <ion-button (click)="retryGame()">Riprova</ion-button> }
+        <ion-button (click)="leave()">TORNA AL MENU</ion-button>
+      </div>
     }
 
     @if (state(); as game) {
@@ -128,11 +134,14 @@
             <div class="result-panel final-result"><div><strong>PARTITA TERMINATA</strong><p>La partita termina quando rimangono al massimo tre giocatori con crediti sufficienti.</p></div></div>
             <ion-button expand="block" class="primary-action" (click)="leave()">TORNA AL MENU</ion-button>
           } @else if (game.result && !replay.running()) {
-            <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="startNextHand()">NUOVA MANO <span>→</span></ion-button>
+            <ion-button expand="block" class="primary-action" [disabled]="!verified() || busy()" (click)="startNextHand()">NUOVA MANO <span>→</span></ion-button>
           } @else if (game.betting_closed && !replay.running()) {
-            <ion-button expand="block" class="primary-action" [disabled]="busy()" (click)="nextStage()">{{ busy() ? 'SCOPRO LE CARTE…' : 'SCOPRI LE PROSSIME CARTE' }} <span>→</span></ion-button>
+            <ion-button expand="block" class="primary-action" [disabled]="!verified() || busy()" (click)="nextStage()">{{ busy() ? 'SCOPRO LE CARTE…' : 'SCOPRI LE PROSSIME CARTE' }} <span>→</span></ion-button>
           }
-          @if (error() && state()) { <p class="inline-error" role="alert">{{ error() }}</p> }
+          @if (error() && state()) {
+            <p class="inline-error" role="alert">{{ error() }}</p>
+            @if (!verified()) { <ion-button (click)="retryGame()">Riprova</ion-button> }
+          }
           @if (api.syncNotice()) { <p class="save-note" role="status">{{ api.syncNotice() }} <button type="button" (click)="api.syncNotice.set('')">Chiudi</button></p> }
         </section>
       </main>
@@ -233,5 +242,5 @@
 @if (guideOpen()) { <lv-game-guide (closed)="closeGuide()" /> }
 
 @if (resultOpen() && state()?.result) {
-  <lv-hand-result [state]="state()!" [busy]="busy()" (next)="startNextHand()" (closed)="closeResult()" (leave)="leave()" />
+  <lv-hand-result [state]="state()!" [busy]="!verified() || busy()" (next)="startNextHand()" (closed)="closeResult()" (leave)="leave()" />
 }

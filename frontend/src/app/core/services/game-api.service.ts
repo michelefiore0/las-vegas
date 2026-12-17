@@ -86,9 +86,16 @@ export class GameApiService {
  }
 
  createGame(request: CreateGameRequest): Observable<CreateGameResponse> {
-   const setup = { ...request, seed: request.seed ?? crypto.getRandomValues(new Uint32Array(1))[0] };
+   const setup: CreateGameRequest = {
+     ...request,
+     strategy_version: request.strategy_version ?? 2,
+     seed: request.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]
+   };
    return this.http.post<CreateGameResponse>(this.games, setup).pipe(
-     tap(({game_id, state}) => this.store({ id: game_id, serverId: game_id, setup, moves: [], state })),
+     tap(({game_id, state, strategy_version}) => this.store({
+       id: game_id, serverId: game_id, setup: { ...setup, strategy_version: strategy_version ?? 1 },
+       moves: [], state
+     })),
      catchError(this.normalize)
    );
  }
@@ -107,6 +114,9 @@ export class GameApiService {
    this.recovering.set(true);
    try {
      const created = await firstValueFrom(this.http.post<CreateGameResponse>(this.games, save.setup));
+     if ((created.strategy_version ?? 1) !== (save.setup.strategy_version ?? 1)) {
+       throw new Error('Strategia CPU non disponibile su questo server. Il salvataggio è stato conservato.');
+     }
      let state = created.state;
      for (const move of save.moves) state = await this.send(created.game_id, move);
      if (snapshot(state) !== snapshot(save.state)) {

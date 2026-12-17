@@ -1,6 +1,7 @@
 import { TableAudio } from './table-audio';
 import { CardSettings } from '../../shared/components/playing-card/card-settings.service';
 import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonModal, IonSpinner, IonTitle, IonToolbar } from '@ionic/angular';
 import { GameApiService } from '../../core/services/game-api.service';
@@ -35,6 +36,7 @@ export class TableComponent {
   readonly api = inject(GameApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly gameId = this.route.snapshot.paramMap.get('gameId') ?? '';
   private autoTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -57,6 +59,7 @@ export class TableComponent {
 
   readonly state = signal<GameStateDto | null>(null);
   readonly loading = signal(true);
+  readonly verified = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly cardSettings = inject(CardSettings);
@@ -113,7 +116,7 @@ export class TableComponent {
       }
     });
   }
-  readonly locked = computed(() => this.busy() || this.replay.running() || (this.onlineGame && !!this.error()));
+  readonly locked = computed(() => !this.verified() || this.busy() || this.replay.running() || (this.onlineGame && !!this.error()));
 
   // ---------- Stato visualizzato (finale, oppure fotografia dell'evento in riproduzione) ----------
   readonly snapshot = computed(() => {
@@ -168,7 +171,8 @@ export class TableComponent {
 
   readonly feed = computed<FeedItem[]>(() => {
     const items: FeedItem[] = [];
-    for (const e of this.replay.shown()) items.push({ seq: e.seq, text: this.describe(e), kind: e.data.action ?? e.kind });
+    const events = this.verified() ? this.replay.shown() : (this.state()?.events ?? []);
+    for (const e of events) items.push({ seq: e.seq, text: this.describe(e), kind: e.data.action ?? e.kind });
     return items.slice(-6).reverse();
   });
 
@@ -208,21 +212,42 @@ export class TableComponent {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); if(this.pollTimer) clearInterval(this.pollTimer); });
+    this.destroyRef.onDestroy(() => { this.replay.destroy(); this.clearAuto(); this.stopMotion(); if(this.pollTimer) clearInterval(this.pollTimer); });
     if (this.onlineGame) {
       this.pollTimer = setInterval(() => this.pollOnline(), 2000);
       const ticker = setInterval(() => this.clock.set(performance.now()), 250);
-      inject(DestroyRef).onDestroy(() => clearInterval(ticker));
+      this.destroyRef.onDestroy(() => clearInterval(ticker));
     }
     if (!this.gameId) {
       this.error.set('Identificativo partita mancante.');
       this.loading.set(false);
       return;
     }
-    this.api.getGame(this.gameId).subscribe({
+    const saved = this.api.saved();
+    if (!this.onlineGame && saved?.id === this.gameId && saved.state.hand_number > 0) {
+      // Display the snapshot without starting replay or auto-advance.
+      this.state.set(saved.state);
+    }
+    this.verifyGame();
+  }
+
+  retryGame(): void {
+    if (!this.gameId || this.loading() || this.busy() || this.verified()) return;
+    this.verifyGame();
+  }
+
+  private verifyGame(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.api.getGame(this.gameId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: state => {
-        if (state.hand_number === 0) this.beginFirstHand();
-        else { this.apply(state, false); this.loading.set(false); this.openGuideOnFirstVisit(); }
+        if (state.hand_number === 0 && !state.game_over) this.beginFirstHand();
+        else {
+          this.verified.set(true);
+          this.apply(state, false);
+          this.loading.set(false);
+          this.openGuideOnFirstVisit();
+        }
       },
       error: error => { this.error.set(error.message || 'Impossibile caricare la partita.'); this.loading.set(false); }
     });
@@ -235,7 +260,9 @@ export class TableComponent {
       next:state=>{
         this.polling = false;
         this.error.set('');
-        if((state.revision ?? 0) > (this.state()?.revision ?? -1)) this.apply(state);
+        const wasVerified = this.verified();
+        if (state.hand_number > 0 || state.game_over) this.verified.set(true);
+        if(!wasVerified || (state.revision ?? 0) > (this.state()?.revision ?? -1)) this.apply(state);
         else if (state.turn_deadline !== this.state()?.turn_deadline) this.apply(state, false);
         if(state.hand_number === 0 && !this.busy()) this.beginFirstHand();
       },
@@ -255,7 +282,7 @@ export class TableComponent {
   private beginFirstHand(): void {
     this.busy.set(true);
     this.api.startHand(this.gameId).subscribe({
-      next: state => { this.apply(state); this.loading.set(false); this.busy.set(false); this.openGuideOnFirstVisit(); },
+      next: state => { this.verified.set(true); this.apply(state); this.loading.set(false); this.busy.set(false); this.openGuideOnFirstVisit(); },
       error: error => { this.error.set(error.message || 'Impossibile iniziare la mano.'); this.loading.set(false); this.busy.set(false); }
     });
   }
@@ -290,7 +317,7 @@ export class TableComponent {
   private onReplayIdle(): void {
     this.stopMotion();
     const state = this.state();
-    if (!state) return;
+    if (!state || !this.verified()) return;
     if (state.result) {
       if (this.dismissedResultHand !== state.hand_number) this.resultOpen.set(true);
       return;
@@ -352,7 +379,7 @@ export class TableComponent {
 
   act(action: PlayerAction): void {
     if (this.busy()) return;
-    if (this.replay.running()) return;
+    if (this.replay.running() || !this.verified()) return;
     this.error.set(''); this.busy.set(true);
     const amount = this.targetCents();
     this.api.submitAction(this.gameId, { action, ...(['bet', 'raise'].includes(action) ? { amount_cents: amount } : {}) }).subscribe({
@@ -361,7 +388,7 @@ export class TableComponent {
     });
   }
   nextStage(): void {
-    if (this.busy()) return;
+    if (this.busy() || !this.verified()) return;
     this.clearAuto();
     this.busy.set(true);
     this.api.nextStage(this.gameId).subscribe({
@@ -370,7 +397,7 @@ export class TableComponent {
     });
   }
   startNextHand(): void {
-    if (this.busy()) return;
+    if (this.busy() || !this.verified()) return;
     this.busy.set(true);
     this.api.startHand(this.gameId).subscribe({
       next: state => { this.apply(state); this.busy.set(false); },

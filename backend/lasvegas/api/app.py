@@ -12,6 +12,7 @@ from ..application.game import Game, GameConfig
 from ..domain.betting import ActionType, BettingAction
 from ..domain.events import HandEvent
 from ..domain.player import Player
+from .solo_store import solo_storage
 
 app = FastAPI(title="Las Vegas API", version="0.7.0")
 allowed_origins = [origin.strip() for origin in os.getenv("LV_ALLOWED_ORIGINS", "http://localhost:4200,http://127.0.0.1:4200,http://localhost:5173").split(",") if origin.strip()]
@@ -24,6 +25,7 @@ class CreateRequest(BaseModel):
     cpu_count: int = Field(default=3, ge=3, le=7)
     difficulty: Difficulty = Difficulty.MEDIUM
     seed: int | None = None
+    strategy_version: Literal[1, 2] = 1
 
 class ActionRequest(BaseModel):
     action: Literal["check", "fold", "call", "bet", "raise"]
@@ -45,14 +47,43 @@ class Session:
         for i in range(request.cpu_count):
             pid = f'cpu-{i + 1}'
             players.append(Player(pid, names[i]))
-            self.cpus[pid] = CpuAgent(pid, request.difficulty, random.Random(rng.getrandbits(64)), styles[i])
+            self.cpus[pid] = CpuAgent(
+                pid, request.difficulty, random.Random(rng.getrandbits(64)), styles[i],
+                strategy_version=request.strategy_version,
+            )
         self.game = Game(players, GameConfig(), seed=request.seed)
         self.lock = RLock()
+        self.storage_revision: int | None = None
+
+    @classmethod
+    def restore(cls, revision, game, cpus):
+        session = cls.__new__(cls)
+        session.game = game
+        session.cpus = cpus
+        session.storage_revision = revision
+        session.lock = RLock()
+        return session
 
 def get_session(game_id: str) -> Session:
-    with _sessions_lock: session = _sessions.get(game_id)
-    if session is None: raise HTTPException(status_code=404, detail="Partita non trovata.")
-    return session
+    storage = solo_storage()
+    if storage is not None:
+        snapshot = storage.read(game_id)
+        if snapshot is not None:
+            return Session.restore(*snapshot)
+    else:
+        with _sessions_lock:
+            session = _sessions.get(game_id)
+        if session is not None:
+            return session
+    raise HTTPException(status_code=404, detail="Partita non trovata.")
+
+
+def save_session(game_id: str, session: Session) -> None:
+    storage = solo_storage()
+    if storage is not None and not storage.write(
+        game_id, session.storage_revision, session.game, session.cpus,
+    ):
+        raise HTTPException(status_code=409, detail="Stato cambiato. Aggiorna il tavolo.")
 
 def serialize_card(card: Any) -> dict[str, Any]:
     return {"suit": card.suit.value, "rank": card.rank, "name": str(card)}
@@ -120,9 +151,13 @@ def health(): return {"status":"ok","version":app.version}
 @app.post("/api/games",status_code=201)
 def create_game(request: CreateRequest):
     session=Session(request); gid=str(uuid4())
-    with _sessions_lock: _sessions[gid]=session
     state=serialize_state(session); state["game_id"]=gid
-    return {"game_id":gid,"state":state}
+    if solo_storage() is None:
+        with _sessions_lock:
+            _sessions[gid] = session
+    else:
+        save_session(gid, session)
+    return {"game_id":gid,"state":state,"strategy_version":request.strategy_version}
 
 @app.get("/api/games/{game_id}")
 def get_game(game_id: str):
@@ -140,7 +175,9 @@ def start_hand(game_id: str):
             if game.start_hand() is not None:
                 game.start_preflop_betting()
                 advance_cpus(session)
-            state=serialize_state(session); state["game_id"]=game_id; return state
+            state=serialize_state(session); state["game_id"]=game_id
+            save_session(game_id, session)
+            return state
     except (RuntimeError,ValueError) as exc: raise HTTPException(status_code=409,detail=str(exc)) from exc
 
 @app.post("/api/games/{game_id}/action")
@@ -152,7 +189,10 @@ def submit_action(game_id: str, request: ActionRequest):
             if betting is None: raise RuntimeError("Non esiste un giro di puntata attivo.")
             if betting.current_player_id!="human": raise RuntimeError("Non è il tuo turno.")
             betting.act(BettingAction("human",ActionType(request.action),request.amount_cents))
-            advance_cpus(session); state=serialize_state(session); state["game_id"]=game_id; return state
+            advance_cpus(session)
+            state=serialize_state(session); state["game_id"]=game_id
+            save_session(game_id, session)
+            return state
     except (RuntimeError,ValueError,KeyError) as exc: raise HTTPException(status_code=409,detail=str(exc)) from exc
 
 @app.post("/api/games/{game_id}/next-stage")
@@ -169,7 +209,9 @@ def next_stage(game_id: str):
             else:
                 betting=game.start_next_betting_stage()
                 if betting is not None: advance_cpus(session)
-            state=serialize_state(session); state["game_id"]=game_id; return state
+            state=serialize_state(session); state["game_id"]=game_id
+            save_session(game_id, session)
+            return state
     except (RuntimeError,ValueError) as exc: raise HTTPException(status_code=409,detail=str(exc)) from exc
 
 @app.get("/api/games/{game_id}/info")

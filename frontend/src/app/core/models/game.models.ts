@@ -1,7 +1,7 @@
 export type CpuDifficulty = 'easy' | 'medium' | 'hard';
 export type PlayerAction = 'check' | 'fold' | 'call' | 'bet' | 'raise';
 export type Suit = 'coppe' | 'denari' | 'spade' | 'bastoni';
-export interface CreateGameRequest { human_name:string; cpu_count:number; difficulty:CpuDifficulty; seed?:number; }
+export interface CreateGameRequest { human_name:string; cpu_count:number; difficulty:CpuDifficulty; seed?:number; strategy_version?: 1 | 2; }
 export interface CardDto { suit:Suit; rank:number; name:string; }
 export interface PlayerStateDto { id:string; cpu_style?:string; name:string; chips_cents:number; folded:boolean; eliminated:boolean; hands_won:number; las_vegas:number; total_winnings_cents:number; cards_count:number; hand?:CardDto[]; }
 export interface LegalActionsDto {
@@ -27,5 +27,5 @@ export interface HandEventDto {
   data:{ timeout?:boolean; action?:PlayerAction; paid_cents?:number; total_cents?:number; current_bet_cents?:number; cards?:CardDto[]; reason?:GameResultDto['reason']; payouts_cents?:Record<string,number>; ante_cents?:number; };
 }
 export interface GameStateDto { turn_deadline?:number|null; server_now?:number; revision?:number; is_host?:boolean; game_id:string|null; game_over:boolean; hand_number:number; stage_index:number; stage_name:string; board:CardDto[]; played_cards:Array<{player_id:string;card:CardDto}>; pot_cents:number; players:PlayerStateDto[]; current_player_id:string|null; betting_closed:boolean|null; betting:BettingStateDto|null; result:GameResultDto|null; button_player_id:string|null; events:HandEventDto[]; }
-export interface CreateGameResponse { game_id:string; state:GameStateDto; }
+export interface CreateGameResponse { game_id:string; state:GameStateDto; strategy_version?: 1 | 2; }
 export interface PlayerActionRequest { action:PlayerAction; amount_cents?:number; }

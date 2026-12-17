@@ -115,6 +115,7 @@ class CpuAgent:
     difficulty:Difficulty=Difficulty.MEDIUM
     rng:random.Random|None=None
     style: Style = Style.BALANCED
+    strategy_version: int = 1
 
     def __post_init__(self):
         self.rng = self.rng or random.Random()
@@ -128,6 +129,8 @@ class CpuAgent:
         owed=betting.current_bet_cents-betting.own_contribution_cents
         stage=len(obs.board)
         if stage == 0:
+            if self.strategy_version >= 2 and self.difficulty == Difficulty.HARD:
+                return self._preflop_hard(obs, betting, profile, owed)
             return self._preflop_action(obs, betting, profile, owed)
         # La quota attesa media vale 1/N con N giocatori in mano: le soglie assolute
         # precedenti (es. 64%) non si raggiungevano quasi mai e le CPU non puntavano.
@@ -173,6 +176,53 @@ class CpuAgent:
             if self.rng.random()<profile.bluff*(1+.2*stage):
                 return self._aggress(ActionType.RAISE,betting,1.3,profile)
         return BettingAction(self.player_id,ActionType.FOLD)
+
+    def _preflop_hard(
+        self, obs: GameObservation, betting: BettingView, profile: CpuProfile, owed: int,
+    ) -> BettingAction:
+        ranks = sorted(card.rank for card in obs.own_hand)
+        players = sum(not p.folded and not p.eliminated for p in obs.public_players)
+        share = (estimate_share(ranks, players) if len(ranks) == 3 and 2 <= players <= 8
+                 else self.evaluate(obs).expected_share)
+        strength = share * players
+        legal = betting.legal
+        behind = betting.players_to_act_after
+        # Players still to act can reopen the round. Re-raises also carry
+        # more weight than an opening bet.
+        position_cost = min(behind, 4) * .007
+        pressure = min(max(betting.raises_count - 1, 0), 3) * .015
+        if owed == 0:
+            if players >= 3 and legal['can_bet']:
+                value_threshold = profile.bet_strength + position_cost * players
+                if strength >= value_threshold and self.rng.random() < profile.aggression:
+                    return self._aggress(ActionType.BET, betting, strength, profile)
+                if behind <= 1 and 0.85 <= strength < value_threshold and self.rng.random() < profile.bluff * .35:
+                    return self._aggress(ActionType.BET, betting, 1.05, profile)
+            return BettingAction(self.player_id, ActionType.CHECK)
+
+        if not legal['can_call']:
+            return BettingAction(self.player_id, ActionType.FOLD)
+        price = owed / (betting.pot_cents + owed)
+        style_margin = {
+            Style.BALANCED: 0.0, Style.CAUTIOUS: -.01, Style.BOLD: .012, Style.TRICKY: .005,
+        }[self.style]
+        margin = min(profile.call_margin + style_margin, price * .25)
+        edge = share - price + margin - position_cost - pressure
+
+        # Only the marginal band mixes calls and folds. The session RNG
+        # keeps decisions reproducible from the same state and seed.
+        band = min(.045, price * .4)
+        call_probability = max(0., min(1., .5 + edge / (2 * band)))
+        if call_probability == 0 or (call_probability < 1 and self.rng.random() >= call_probability):
+            return BettingAction(self.player_id, ActionType.FOLD)
+        if players >= 3 and legal['can_raise'] and betting.raises_count < profile.max_raises:
+            if (edge >= band and strength >= profile.raise_strength + position_cost * players
+                    and self.rng.random() < profile.aggression * .6):
+                return self._aggress(ActionType.RAISE, betting, strength, profile)
+            if (behind <= 1 and betting.raises_count == 1 and 0 <= edge < band and strength >= .95
+                    and self.rng.random() < profile.bluff * .4):
+                return self._aggress(ActionType.RAISE, betting, 1.05, profile)
+        return BettingAction(self.player_id, ActionType.CALL)
 
     def _preflop_action(
         self, obs: GameObservation, betting: BettingView, profile: CpuProfile, owed: int,

@@ -88,18 +88,26 @@ PY
 
 ## Limiti da tenere presenti
 
-- Le sessioni in solitaria dell’API sono conservate in memoria. Dopo un riavvio, il frontend può ricostruirle dal salvataggio locale. Le sale con amici usano il salvataggio descritto qui sotto.
 - Non sono implementati all-in e piatti laterali, come deciso per MVP.
 - La risoluzione `uncontested` (tutti gli altri hanno foldato) segue il comportamento standard del poker. Da confermare esplicitamente rispetto alla regola specifica Las Vegas.
 - Le partite in solitaria e la creazione delle sale sono accessibili senza account.
 
-### Salvataggio delle sale con amici
+### Salvataggio delle partite
 
 Il backend salva le sale in SQLite, per impostazione predefinita in
 `backend/.local-data/rooms.sqlite3`. Ogni azione confermata viene salvata prima
 della risposta. I partecipanti rientrano dalla scheda con il token della sala.
 Le sale inattive scadono dopo due ore. Il salvataggio contiene anche carte
 private e credenziali di rientro. Riservare la directory all'utente del backend.
+
+Le partite contro CPU si salvano in `solo.sqlite3`, nella stessa directory
+del database delle sale. `LV_SOLO_DB` permette di impostare un percorso
+separato. Dopo un riavvio, lo stesso identificativo permette di riprendere
+dal checkpoint con una GET. Per i salvataggi del browser privi di checkpoint
+il client può ancora ricostruire la partita dalla cronologia delle mosse.
+Le nuove partite avviate dal frontend richiedono `strategy_version: 2`,
+che aggiorna le decisioni preflop della CPU Difficile. Le richieste senza
+versione usano la strategia precedente, necessaria per riprodurre le vecchie mosse.
 
 Per conservare le partite durante un deploy, montare un disco persistente e
 impostare `LV_ROOMS_DB` al percorso del database su quel disco. Avviare un solo

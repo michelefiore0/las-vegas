@@ -58,6 +58,7 @@ class BettingRound:
             pot_cents=self.pot.amount_cents,
             legal=self.legal_actions(player_id),
             raises_count=self.raises_count,
+            players_to_act_after=len(self.pending) - 1,
         )
 
     def legal_actions(self, player_id: str) -> dict:
@@ -171,3 +172,4 @@ class BettingView:
     pot_cents: int
     legal: dict
     raises_count: int = 0
+    players_to_act_after: int = 0

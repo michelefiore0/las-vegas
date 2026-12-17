@@ -82,11 +82,22 @@ def restore_game(data):
     return game
 
 
+def cpu_data(cpu):
+    return (cpu.player_id, cpu.style.value, cpu.difficulty.value, cpu.rng.getstate(),
+            cpu.strategy_version)
+
+
+def restore_cpu(data):
+    pid, style, difficulty, state, *policy = data
+    rng = random.Random()
+    rng.setstate(state)
+    return pid, CpuAgent(pid, Difficulty(difficulty), rng, Style(style), policy[0] if policy else 1)
+
+
 def dump(room):
     data = attributes(room, ('lock', 'game', 'cpus', 'touched', 'seen', 'turn_deadline'))
     data['game'] = game_data(room.game) if room.game else None
-    data['cpus'] = [(pid, cpu.style.value, cpu.difficulty.value, cpu.rng.getstate())
-                    for pid, cpu in room.cpus.items()]
+    data['cpus'] = [cpu_data(cpu) for cpu in room.cpus.values()]
     return json.dumps([1, encode(data)], separators=(',', ':'))
 
 
@@ -101,10 +112,7 @@ def restore(payload, touched):
     room.touched = time.monotonic() - max(0, time.time() - touched)
     if game:
         room.game = restore_game(game)
-    for pid, style, difficulty, state in cpu_data:
-        rng = random.Random()
-        rng.setstate(state)
-        room.cpus[pid] = CpuAgent(pid, Difficulty(difficulty), rng, Style(style))
+    room.cpus = dict(map(restore_cpu, cpu_data))
     return room
 
 
