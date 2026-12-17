@@ -5,6 +5,13 @@
       <div class="nav-actions"><span class="online-note"><i></i> TAVOLO DIGITALE</span><lv-theme-toggle /></div>
     </header>
 
+    @if (saved(); as game) {
+      <ion-button expand="block" class="resume" [disabled]="loading()" (click)="resumeSolo(game.id)">
+        <span>Riprendi partita<small>Contro CPU · Mano {{ game.state.hand_number || 1 }}</small></span>
+        <span aria-hidden="true">→</span>
+      </ion-button>
+    }
+
     <section class="hero">
       <p class="eyebrow"><span>♠</span> IL GIOCO È SERVITO</p>
       <h1>LAS <em>VEGAS</em></h1>
@@ -12,6 +19,7 @@
       <div class="feature-row"><span>40 CARTE NAPOLETANE</span><i></i><span>3–7 CPU</span><i></i><span>FICHES VIRTUALI</span></div>
     </section>
 
+    <a class="offline-trial" routerLink="/offline">Gioca offline contro CPU</a>
     <section class="setup-card" aria-label="Configurazione della partita">
       <div class="difficulty mode-tabs">
         <button type="button" [class.selected]="mode === 'solo'" [attr.aria-pressed]="mode === 'solo'" (click)="mode = 'solo'"><strong>Contro CPU</strong></button>
@@ -61,12 +69,6 @@
         @if (api.online() && api.onlineStorageWarning()) { <p class="error" role="status">Il salvataggio della sessione non è disponibile: non potrai rientrare dopo aver chiuso la scheda.</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       } @else {
-      @if (saved(); as game) {
-        <ion-button expand="block" class="resume" (click)="audio.unlock()" [disabled]="loading()" [routerLink]="['/table', game.id]">
-          <span>Riprendi partita<small>{{ game.setup.human_name }} · Mano {{ game.state.hand_number || 1 }}</small></span>
-          <span aria-hidden="true">→</span>
-        </ion-button>
-      }
       <div class="section-kicker" id="setup-title"><span>01</span><div><strong>{{ saved() ? 'Nuova partita' : 'Prepara la partita' }}</strong><small>Salvataggio automatico su questo dispositivo.</small></div></div>
       <label class="field-label" for="playerName">IL TUO NOME</label>
       <ion-item class="field" lines="none"><ion-input id="playerName" [(ngModel)]="name" maxlength="24" placeholder="Come ti chiami?" autocomplete="nickname"></ion-input></ion-item>
@@ -95,7 +97,7 @@
         } @else {
           <p>Nel menu del browser scegli “Installa app” o “Aggiungi alla schermata Home”, se disponibile.</p>
         }
-        <p>Per giocare serve Internet. Inizia la partita dall’app installata per ritrovare lì il salvataggio.</p>
+        <p>Apri il gioco una volta con Internet per scaricare la modalità offline. Le partite offline si salvano su questo dispositivo.</p>
       </details>
     }
     <div class="footnote">NESSUN DENARO REALE <span>·</span> SOLO STRATEGIA E FORTUNA</div>

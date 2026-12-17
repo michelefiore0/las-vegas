@@ -99,7 +99,7 @@
               <button type="button" class="skip-button" [attr.aria-expanded]="historyOpen()" (click)="historyOpen.set(!historyOpen())">{{ historyOpen() ? 'Chiudi' : 'Cronaca' }}</button>
             }
             <span><i class="live-dot"></i> {{ replay.running() ? 'AZIONI IN CORSO…' : 'PARTITA IN CORSO' }}</span>
-            @if (replay.running()) { <button type="button" class="skip-button" (click)="replay.skip()">Salta ›</button> }
+            @if (replay.running()) { <button type="button" class="skip-button" aria-label="Salta le animazioni di questa sequenza" (click)="replay.skip()">Salta ›</button> }
             <span>ANTE {{ money(20) }}</span>
           </footer>
           </div>
@@ -152,6 +152,10 @@
     <ng-template>
       <ion-header><ion-toolbar><ion-title>Statistiche tavolo</ion-title><ion-buttons slot="end"><ion-button (click)="infoOpen.set(false)">CHIUDI</ion-button></ion-buttons></ion-toolbar></ion-header>
       <div class="info-list">
+        <label class="number-option">
+          Animazioni rapide
+          <input type="checkbox" [checked]="fastReplay()" (change)="setFastReplay(fastOption.checked)" #fastOption>
+        </label>
         <label class="number-option">
           Suoni del tavolo
           <input type="checkbox" [checked]="audio.enabled()" (change)="audio.toggle()">
@@ -212,7 +216,7 @@
       </div>
       <div class="bet-control">
         <div class="bet-row">
-          <label for="betAmount">{{ isOpeningBet() ? 'PUNTATA' : 'AUMENTO' }} <small>{{ money(minIncrement()) }} – {{ money(maxIncrement()) }}</small></label>
+          <label for="betAmount">{{ isOpeningBet() ? 'Puntata' : 'Aumento sulla puntata attuale' }} <small>{{ money(minIncrement()) }} – {{ money(maxIncrement()) }}</small></label>
           <div class="amount-control">
             <button type="button" aria-label="Riduci di 10 centesimi" [disabled]="locked() || increment() <= minIncrement()" (click)="adjustBet(-10)">−</button>
             <span>{{ isOpeningBet() ? '€' : '+€' }}</span>
@@ -226,14 +230,14 @@
           }
         </div>
         @if (!isOpeningBet()) {
-          <div class="bet-hint" aria-live="polite">
-            <span>Puntata attuale <b>{{ money(legal()?.current_bet_cents ?? 0) }}</b></span>
-            <span>Paghi ora <b>{{ money(addNowCents()) }}</b></span>
-          </div>
+          <dl class="raise-summary" aria-live="polite" aria-atomic="true">
+            <div><dt>Puntata totale del giro</dt><dd>{{ money(targetCents()) }}</dd></div>
+            <div><dt>Dal tuo saldo al piatto</dt><dd>{{ money(addNowCents()) }}</dd></div>
+          </dl>
         }
       </div>
       <button type="button" class="action-button primary confirm" [disabled]="locked() || !canWager()" (click)="confirmWager()">
-        {{ isOpeningBet() ? 'Conferma puntata di' : 'Conferma rilancio a' }} {{ money(targetCents()) }}
+        {{ isOpeningBet() ? 'Punta ' + money(targetCents()) : 'Conferma rilancio' }}
       </button>
     </div>
   </ng-template>

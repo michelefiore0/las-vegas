@@ -72,7 +72,19 @@ export class TableComponent {
   private readonly root = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private frame = 0;
   private motions: Animation[] = [];
-  readonly replay = new HandReplay(() => this.onReplayIdle(), event => this.present(event));
+  readonly fastReplay = signal(this.readFastReplay());
+  readonly replay = new HandReplay(() => this.onReplayIdle(), event => this.present(event), this.fastReplay);
+
+  private readFastReplay(): boolean {
+    try { return localStorage.getItem('lv-fast-replay') === 'yes'; }
+    catch { return false; }
+  }
+
+  setFastReplay(enabled: boolean): void {
+    this.fastReplay.set(enabled);
+    try { localStorage.setItem('lv-fast-replay', enabled ? 'yes' : 'no'); }
+    catch { /* The preference still applies to this table. */ }
+  }
 
   private stopMotion(): void {
     cancelAnimationFrame(this.frame);
@@ -100,7 +112,7 @@ export class TableComponent {
             { transform: delta(deck, card) + ' rotate(-22deg) scale(.3)', opacity: 0 },
             { opacity: 1, offset: .22 },
             { transform: 'none', opacity: 1 }
-          ], { duration: 390, delay: i * 120, easing: 'ease-out', fill: 'backwards' }));
+          ], { duration: this.replay.duration(390), delay: this.replay.duration(i * 120), easing: 'ease-out', fill: 'backwards' }));
         });
       } else if (event.data.paid_cents) {
         const seat = Array.from(this.root.querySelectorAll('[data-seat]'))
@@ -111,7 +123,7 @@ export class TableComponent {
           this.motions.push(chip.animate([
             { transform: origin + ' rotate(-120deg)', opacity: 1 },
             { transform: 'none', opacity: 1 }
-          ], { duration: 340, delay: i * 60, easing: 'ease-in-out' }));
+          ], { duration: this.replay.duration(340), delay: this.replay.duration(i * 60), easing: 'ease-in-out' }));
         });
       }
     });

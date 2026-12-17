@@ -95,6 +95,9 @@ button:disabled { opacity:.45; }
 .quick-raises button { min-width:0; padding:0 2px; min-height:44px; border:1px solid var(--lv-border); border-radius:10px; background:var(--lv-surface); color:var(--lv-accent-strong); font-size:clamp(12px,3.3vw,14px); font-weight:700; }
 .bet-hint { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; font-size:13px; line-height:1.4; }
 .bet-hint b { color:var(--lv-accent-strong); }
+.raise-summary { display:grid; gap:4px; margin:4px 0 0; font-size:13px; }
+.raise-summary div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; }
+.raise-summary dd { margin:0; color:var(--lv-accent-strong); font-weight:700; font-variant-numeric:tabular-nums; }
 .link-button { margin-left:auto; padding:8px 10px; border:1px solid currentColor; border-radius:8px; background:transparent; color:inherit; font-size:10px; font-weight:900; letter-spacing:.06em; }
 .result-panel { display:flex; align-items:center; gap:11px; margin-top:13px; padding:12px; border:1px solid #b9dfc5; border-radius:11px; background:#e9f6ed; color:#205c36; }
 .result-icon { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; border-radius:9px; background:#cdebd5; font-size:18px; }

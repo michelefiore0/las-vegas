@@ -31,6 +31,7 @@ export class HomeComponent {
   private roomTimer?: ReturnType<typeof setInterval>;
   private pollingError = '';
   private polling = false;
+  private visible = true;
   private roomGeneration = 0;
   readonly loading = signal(false);
   readonly error = signal('');
@@ -46,6 +47,14 @@ export class HomeComponent {
     if (this.api.online()) { this.mode='friends'; this.pollRoom(); }
     this.roomTimer=setInterval(()=>{if(this.api.online()) this.pollRoom();},2000);
     inject(DestroyRef).onDestroy(()=>clearInterval(this.roomTimer));
+  }
+  ionViewWillEnter(): void {
+    this.visible = true;
+    this.pollRoom();
+  }
+  ionViewWillLeave(): void {
+    this.visible = false;
+    ++this.roomGeneration;
   }
   whatsappLink(code:string):string {
     const link = new URL(document.baseURI);
@@ -72,7 +81,7 @@ export class HomeComponent {
   }
   private pollRoom():void {
     const session = this.api.online();
-    if (!session || this.polling || this.cpuSaving() || this.loading()) return;
+    if (!this.visible || !session || this.polling || this.cpuSaving() || this.loading()) return;
     const generation = this.roomGeneration;
     this.polling = true;
     this.api.roomState().pipe(timeout(10000), finalize(() => { this.polling = false; })).subscribe({
@@ -117,6 +126,15 @@ export class HomeComponent {
       next: () => {this.room.set(null); this.loading.set(false);},
       error: e => {this.error.set(e.message); this.loading.set(false);}
     });
+  }
+
+  resumeSolo(gameId: string): void {
+    if (this.loading()) return;
+    this.audio.unlock();
+    ++this.roomGeneration;
+    this.loading.set(true);
+    this.error.set('');
+    void this.router.navigate(['/table', gameId]).finally(() => this.loading.set(false));
   }
 
   create(): void {

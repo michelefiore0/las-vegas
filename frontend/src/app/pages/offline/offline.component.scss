@@ -1,0 +1,27 @@
+.offline-table {
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 5vw, 2rem);
+  color: var(--lv-text);
+}
+.menu-link { display: inline-flex; min-height: 44px; align-items: center; color: var(--lv-accent-strong); }
+.offline-note { margin-bottom: 1.15rem; }
+h2 { font-size: 1.1rem; margin-block: 1.2rem .5rem; }
+.summary, .actions, .cards, .wager { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.summary { justify-content: space-between; padding: .65rem; border: 1px solid var(--lv-border); border-radius: .65rem; background: var(--lv-panel); }
+.players { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; padding: 0; }
+.players li { border: 1px solid var(--lv-border); border-radius: .6rem; padding: .6rem; background: var(--lv-panel); }
+.players span { display: block; font-size: .85rem; }
+.dealer { display: inline-block; margin-inline-start: .35rem; }
+.cards { min-height: 4.25rem; }
+.cards p { margin: 0; }
+button, input { min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--lv-border); border-radius: .5rem; color: var(--lv-text); background: var(--lv-panel); }
+button.primary { border-color: currentColor; color: var(--lv-accent-strong); }
+button:disabled { opacity: .5; }
+.wager { margin-block: .75rem .25rem; }
+.wager label { flex-basis: 100%; }
+.wager input { width: 7rem; }
+.session-actions { margin-top: 1.5rem; }
+.warning, .hand-outcome { padding: .65rem; border: 1px solid var(--lv-border); border-radius: .65rem; background: var(--lv-panel); }
+.hand-outcome { margin-block: 1rem; }
+.hand-outcome h2 { margin-top: 0; }

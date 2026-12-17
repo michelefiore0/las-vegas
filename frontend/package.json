@@ -8,9 +8,11 @@
     "build": "npm run build:production",
     "build:development": "ng build --configuration development",
     "build:production": "ng build --configuration production",
+    "postbuild:production": "node scripts/prepare-offline-shell.mjs",
     "check:config": "node scripts/build-preflight.mjs",
     "check:structure": "node scripts/structure-check.mjs",
     "test:ui-contract": "node scripts/frontend-contract-check.mjs",
+    "test:offline": "node scripts/test-offline-parity.cjs",
     "test:static": "npm run check:config && npm run check:structure && npm run test:ui-contract && node scripts/test-online-service.cjs && node scripts/test-lobby.cjs",
     "test": "npm run test:static",
     "verify": "npm run test:static && npm run build:production"

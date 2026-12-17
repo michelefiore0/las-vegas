@@ -1,0 +1,84 @@
+<ion-content>
+  <main class="offline-table">
+    <a class="menu-link" routerLink="/">← Menu</a>
+    <h1>Partita offline</h1>
+    <p class="offline-note">Giochi contro tre CPU. La partita si salva su questo dispositivo.</p>
+
+    @if (resumed()) { <p role="status">Partita ripresa da questo dispositivo.</p> }
+    @if (storageWarning()) { <p class="warning" role="status">{{ storageWarning() }}</p> }
+    @if (error()) { <p class="warning" role="alert">{{ error() }}</p> }
+
+    @if (table(); as game) {
+      <div class="summary" role="status">
+        <strong>Mano {{ game.handNumber }}</strong>
+        <span>{{ game.gameOver ? 'Partita conclusa' : phases[game.stage] }}</span>
+        <span>Piatto {{ money(game.pot) }}</span>
+      </div>
+      <ul class="players" aria-label="Giocatori">
+        @for (player of game.players; track player.id) {
+          <li>
+            <strong>{{ player.name }}</strong>
+            @if (player.id === game.buttonId && !game.gameOver) { <small class="dealer">Mazziere</small> }
+            <span>{{ money(player.chips) }} · {{ player.eliminated ? 'Eliminato' : player.folded ? 'Ha lasciato' : player.cards + ' carte' }}</span>
+          </li>
+        }
+      </ul>
+
+      <section aria-labelledby="offline-board">
+        <h2 id="offline-board">Carte comuni</h2>
+        <div class="cards">
+          @for (card of game.board; track card.suit + card.rank) {
+            <lv-playing-card [card]="cardDto(card)" />
+          } @empty { <p>Ancora coperte</p> }
+        </div>
+      </section>
+      <section aria-labelledby="offline-hand">
+        <h2 id="offline-hand">Le tue carte</h2>
+        <div class="cards">
+          @for (card of game.hand; track card.suit + card.rank) {
+            <lv-playing-card [card]="cardDto(card)" />
+          } @empty { <p>Nessuna carta in mano</p> }
+        </div>
+      </section>
+
+      @if (game.result; as result) {
+        <section class="hand-outcome" role="status">
+          <h2>{{ reasons[result.reason] }}</h2>
+          <p>Piatto assegnato {{ money(result.pot) }}</p>
+          <ul>
+            @for (player of game.players; track player.id) {
+              @if (result.payouts[player.id]) {
+                <li>{{ player.name }} · {{ money(result.payouts[player.id]) }}</li>
+              }
+            }
+          </ul>
+        </section>
+        @if (!game.gameOver) {
+          <button type="button" class="primary" (click)="nextHand()">Prossima mano</button>
+        }
+      } @else if (game.legal; as legal) {
+        <section aria-labelledby="offline-turn">
+          <h2 id="offline-turn">Tocca a te</h2>
+          <div class="actions">
+            @if (legal.check) { <button type="button" (click)="act('check')">Bussa</button> }
+            @if (legal.call) { <button type="button" (click)="act('call')">Vedi {{ money(legal.callAmount) }}</button> }
+            @if (legal.fold) { <button type="button" (click)="act('fold')">Lascia</button> }
+          </div>
+          @if (legal.bet || legal.raise) {
+            <div class="wager">
+              <label for="offline-wager">{{ legal.bet ? 'Puntata' : 'Puntata totale' }} in euro</label>
+              <input id="offline-wager" type="text" inputmode="decimal" aria-describedby="offline-wager-range" [value]="wager()" (input)="wager.set(amount.value)" #amount>
+              <button type="button" class="primary" [disabled]="!canWager()" (click)="act(legal.bet ? 'bet' : 'raise')">
+                {{ legal.bet ? 'Punta' : 'Rilancia' }}
+              </button>
+            </div>
+            <small id="offline-wager-range">Importo da {{ money(legal.minTarget) }} a {{ money(legal.maxTarget) }}</small>
+          }
+        </section>
+      }
+    }
+    <div class="session-actions">
+      <button type="button" (click)="restart()">Nuova partita</button>
+    </div>
+  </main>
+</ion-content>
